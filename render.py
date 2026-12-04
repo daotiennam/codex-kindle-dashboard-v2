@@ -203,22 +203,18 @@ def render(data, output):
     image = Image.new("L", (WIDTH*SCALE, HEIGHT*SCALE), WHITE)
     d = ImageDraw.Draw(image)
     usage = normalize_usage(data)
-    calendar = data.get("calendar", {})
-    today = calendar.get("today", []) or []
-    tomorrow = calendar.get("tomorrow", []) or []
     tasks = [task for task in data.get("tasks", []) if not task.get("completed", False)]
-    today_label = data.get("calendar_today_label", "LỊCH HÔM NAY")
-    tomorrow_label = data.get("tomorrow_label", "NGÀY MAI")
     five_left = _remaining(usage.get("session_5h_percent", 0))
     week_left = _remaining(usage.get("seven_day_percent", usage.get("weekly_percent", 0)))
     five_reset = usage.get("session_5h_reset", "—")
     week_reset = usage.get("seven_day_reset", "—")
-    now = datetime.now(timezone(timedelta(hours=7)))
 
     # Reserve the first 64 px for the Kindle's own time, Wi-Fi, and battery bar.
     left, right = 24, WIDTH - 24
     credit = account_credit(data)
-    credit_x, credit_w = WIDTH - 180, 156
+    # Leave enough room for the requested larger account balance text.
+    credit_w = 220
+    credit_x = WIDTH - 8 - credit_w
 
     # Quotas follow the supplied two-row composition; remaining means quota left.
     text(d, (left, 76), "PHIÊN 5 GIỜ", 37, True)
@@ -238,8 +234,8 @@ def render(data, output):
     rule(d, (credit_x, 336, WIDTH-8, 336), BLACK, 1)
     rule(d, (credit_x, 222, credit_x, 336), BLACK, 1)
     text(d, (credit_x + credit_w/2, 258), "SỐ DƯ TÀI KHOẢN", 11, True, anchor="mt")
-    text(d, (credit_x+78, 306), f"{credit} credit" if credit is not None else "— credit",
-         19, True, anchor="mm")
+    text(d, (credit_x + credit_w/2, 306), f"{credit} credit" if credit is not None else "— credit",
+         38, True, anchor="mm")
 
     rule(d, (0, 398, WIDTH, 398), LIGHT, 2)
 
@@ -251,7 +247,9 @@ def render(data, output):
     rule(d, (left+4, 497, right-4, 497), BLACK, 2)
     task_y = 518
     if not tasks:
-        section_text(d, (left+6, task_y), "Không có việc đang mở.", 27, False, MID)
+        task_error = data.get("tasks_sync_error")
+        empty_label = "Lỗi đồng bộ Google Tasks" if task_error else "Không có việc đang mở."
+        section_text(d, (left+6, task_y), empty_label, 27, False, MID)
     for task in tasks[:4]:
         title_lines = wrap_section_text(d, task.get("title", ""), right-left-64, 27)
         row_height = max(68, len(title_lines) * 44 + 24)
@@ -268,33 +266,7 @@ def render(data, output):
         rule(d, (left+4, task_y+row_height-14, right-4, task_y+row_height-14), LIGHT, 1)
         task_y += row_height
 
-    tasks_divider_y = max(692, task_y+22)
-    rule(d, (0, tasks_divider_y, WIDTH, tasks_divider_y), LIGHT, 2)
-    section_text(d, (left+6, 850), "LỊCH HÔM NAY", 34, True)
-    section_text(d, (right-4, 858), today_label, 23, True, DARK, anchor="ra")
-    rule(d, (left+6, 896, right-4, 896), BLACK, 2)
-    if today:
-        y = 918
-        for event in today[:4]:
-            event_time = str(event.get("time", ""))
-            section_text(d, (left+6, y), event_time, 25, True)
-            section_text(d, (left+112, y), section_text_fit(d, event.get("title", ""), WIDTH-left-132, 25), 25)
-            rule(d, (left+6, y+48, right-4, y+48), LIGHT, 1)
-            y += 58
-    else:
-        section_text(d, (left+6, 918), "Không có sự kiện nào.", 27, False, MID)
-
-    next_day_heading = tomorrow_label.upper()
-    if not next_day_heading.startswith("NGÀY MAI"):
-        next_day_heading = f"NGÀY MAI · {next_day_heading}"
-    section_text(d, (left+6, 1320), next_day_heading, 28, True, MID)
-    rule(d, (left+6, 1362, right-4, 1362), MID, 2)
-    if tomorrow:
-        event = tomorrow[0]
-        value = f"{event.get('time', '')}  {event.get('title', '')}".strip()
-        section_text(d, (left+6, 1370), section_text_fit(d, value, WIDTH-left-40, 25), 25, False, MID)
-    else:
-        section_text(d, (left+6, 1370), "Chưa có lịch.", 25, False, MID)
+    # Calendar sections are intentionally omitted from this Kindle dashboard.
 
     # FBInk places this cropped content at y=STATUSBAR_HEIGHT, leaving the
     # native Kindle status area intact and updating its clock/battery itself.
