@@ -1,18 +1,18 @@
 #!/bin/sh
-# KUAL action: install/enable the 5-minute refresh and start it immediately.
+# Kindle Library scriptlet target: install/enable refresh and start it.
 BASE=/mnt/us
 KRON=$BASE/kron/kron
 KRON_DATA=$BASE/kron/data
 LOG=$BASE/dash-autostart.log
 JOB_SOURCE=$BASE/kindle-dashboard.conf
 
-echo "[kual] $(date) enabling Codex dashboard" >> "$LOG"
+echo "[launcher] $(date) enabling Codex dashboard" >> "$LOG"
 if [ ! -x "$KRON" ]; then
-  echo "[kual] ERROR: KindleCron runtime missing" >> "$LOG"
+  echo "[launcher] ERROR: KindleCron runtime missing" >> "$LOG"
   exit 1
 fi
 if [ ! -s "$BASE/dash-autostart.env" ]; then
-  echo "[kual] ERROR: dashboard configuration missing" >> "$LOG"
+  echo "[launcher] ERROR: dashboard configuration missing" >> "$LOG"
   exit 1
 fi
 
@@ -36,4 +36,4 @@ if ! initctl start codex-dashboard >> "$LOG" 2>&1; then
   nohup "$KRON" -dir "$KRON_DATA" daemon >> "$LOG" 2>&1 &
 fi
 /bin/sh "$BASE/dash-loop.sh" --once >> "$BASE/codex-dashboard.log" 2>&1 &
-echo "[kual] dashboard active; KindleCron interval=5m; touch disabled" >> "$LOG"
+echo "[launcher] dashboard active; KindleCron interval=5m; touch disabled" >> "$LOG"
