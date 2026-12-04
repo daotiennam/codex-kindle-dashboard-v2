@@ -4,6 +4,7 @@ site/
 *.credential.xml
 *.secrets
 kindle/deploy.env
+kindle/dash-autostart.env
 kindle/kron/kron/
 collector/run-collector.ps1
 __pycache__/

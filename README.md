@@ -11,7 +11,7 @@ Data flow:
 1. The Windows **Codex Dashboard Usage Collector** reads Codex rate limits and the signed-in account credit balance, then sends them to the private Apps Script bridge every 5 minutes. It does not send prompts or conversation text.
 2. Apps Script keeps the raw usage response and returns current Codex limits, today's and tomorrow's calendar, and unfinished Google Tasks. Reads and writes require `?token=`.
 3. GitHub Actions runs `render.py` to fetch the latest bridge JSON and render `1072×1448` for the Kindle, then deploys it to the unlisted Pages path.
-4. KindleCron schedules a single `kindle/dash-loop.sh` run every 15 minutes and programs an RTC wake-up for the next run. Each run enables Wi-Fi only long enough to fetch the image, draws below the native status bar, then turns Wi-Fi off. Touch remains disabled in dashboard mode. A 15% battery warning is drawn on the dashboard, and a physical power-button event exits to Kindle Home and restores touch and Wi-Fi.
+4. KindleCron schedules a single `kindle/dash-loop.sh` run every 5 minutes and programs an RTC wake-up for the next run. Each run enables Wi-Fi only long enough to fetch the image, draws below the native status bar, then turns Wi-Fi off. Touch remains disabled in dashboard mode. A 15% battery warning is drawn on the dashboard, and a physical power-button event exits to Kindle Home and restores touch and Wi-Fi.
 
 The image is only the pixel frame used to update the e-ink panel. The information is refreshed by the automatic collector, workflow, and Kindle loop; this is not a one-time exported image.
 
