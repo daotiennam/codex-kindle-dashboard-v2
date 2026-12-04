@@ -1,0 +1,22 @@
+{
+  "updated_at": "2026-11-28T11:30:00+07:00",
+  "today_label": "Thứ Bảy · 28/11/2026",
+  "calendar_today_label": "Thứ Bảy 28/11",
+  "tomorrow_label": "Chủ Nhật",
+  "usage": {
+    "weekly_percent": 73,
+    "weekly_reset": "30/11 · 15:40",
+    "session_5h_percent": 18,
+    "session_5h_reset": "28/11 · 14:00",
+    "seven_day_percent": 73,
+    "seven_day_reset": "30/11 · 15:40"
+  },
+  "calendar": {
+    "today": [],
+    "tomorrow": []
+  },
+  "tasks": [
+    {"title": "Tìm hiểu cơ chế thiết lập quảng cáo tự động", "completed": false, "overdue": false},
+    {"title": "Nghiên cứu cách để dán mép ví đăng kiểm bằng sóng siêu âm", "completed": false, "overdue": false}
+  ]
+}

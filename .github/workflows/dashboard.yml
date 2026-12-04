@@ -1,0 +1,53 @@
+name: Render Kindle dashboard
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'render.py'
+      - 'collector/**'
+      - 'apps-script/**'
+      - 'kindle/**'
+      - '.github/workflows/dashboard.yml'
+  workflow_dispatch:
+  schedule:
+    # Every 5 minutes, all day.
+    - cron: '*/5 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - name: Fetch live data and render Kindle screen
+        env:
+          GAS_WEBAPP_URL: ${{ secrets.GAS_WEBAPP_URL }}
+          GAS_READ_TOKEN: ${{ secrets.GAS_READ_TOKEN }}
+          PAGES_SECRET_PATH: ${{ secrets.PAGES_SECRET_PATH }}
+        run: |
+          test -n "$GAS_WEBAPP_URL" && test -n "$GAS_READ_TOKEN" && test -n "$PAGES_SECRET_PATH"
+          case "$PAGES_SECRET_PATH" in */*|.*|'') echo 'PAGES_SECRET_PATH must be one non-empty path segment'; exit 1;; esac
+          python render.py --url "$GAS_WEBAPP_URL" --token "$GAS_READ_TOKEN"
+          printf '<!doctype html><meta http-equiv="refresh" content="0;url=dash.png"><title>Dashboard</title>' > "site/$PAGES_SECRET_PATH/index.html"
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
