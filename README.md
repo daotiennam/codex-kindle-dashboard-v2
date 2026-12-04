@@ -11,7 +11,7 @@ Data flow:
 1. The Windows **Codex Dashboard Usage Collector** reads Codex rate limits and the signed-in account credit balance, then sends them to the private Apps Script bridge every 5 minutes. It does not send prompts or conversation text.
 2. Apps Script keeps the raw usage response and returns current Codex limits, today's and tomorrow's calendar, and unfinished Google Tasks. Reads and writes require `?token=`.
 3. GitHub Actions runs `render.py` to fetch the latest bridge JSON and render `1072×1448` for the Kindle, then deploys it to the unlisted Pages path.
-4. The Kindle Upstart job runs `kindle/dash-loop.sh`, fetches that URL with a cache-busting query every 5 minutes, and draws only below the native status bar. It keeps the Wi-Fi association available, reasserts the screen-awake setting once a minute, and avoids a display refresh when the downloaded PNG has not changed.
+4. KindleCron schedules a single `kindle/dash-loop.sh` run every 15 minutes and programs an RTC wake-up for the next run. Each run enables Wi-Fi only long enough to fetch the image, draws below the native status bar, then turns Wi-Fi off. Touch remains disabled in dashboard mode. A 15% battery warning is drawn on the dashboard, and a physical power-button event exits to Kindle Home and restores touch and Wi-Fi.
 
 The image is only the pixel frame used to update the e-ink panel. The information is refreshed by the automatic collector, workflow, and Kindle loop; this is not a one-time exported image.
 
@@ -29,9 +29,9 @@ The schedule uses UTC: `3-58/5 * * * *` means every 5 minutes all day in Vietnam
 
 ## Kindle startup
 
-The device needs the jailbreak and KUAL/Upstart support already installed. `kindle/kindle-dashboard.conf` starts `kindle/dash-autostart.sh`; that launcher reads `/mnt/us/dash-autostart.env`, which must set `PC` to the secret Pages URL ending in `/dash.png`. `kindle/dash-loop.sh` fetches the URL into `/mnt/us/dash.png`, redraws the screen, and records status in `/mnt/us/codex-dashboard.log`.
+The device needs the jailbreak and KUAL already installed. Over USB, run `kindle/Install-KindleDashboard.ps1 -DriveLetter <Kindle drive letter>` from PowerShell. The installer preserves `/mnt/us/dash-autostart.env` and stages the KindleCron ARM runtime and KUAL extension. Open **KUAL** from the Kindle Library and choose **Bật Codex Dashboard**. The launcher installs/starts the Upstart scheduler and runs an immediate refresh. It reads `/mnt/us/dash-autostart.env`, which sets `PC` to the secret Pages URL ending in `/dash.png`. Status is recorded in `/mnt/us/codex-dashboard.log` and `/mnt/us/dash-autostart.log`.
 
-The loop is designed for a Kindle that stays awake with Wi-Fi enabled. The dashboard can be stopped by creating `/mnt/us/dash-loop.stop`; remove that file and restart the Upstart job to resume it.
+KindleCron uses the Kindle `readyToSuspend` window to set the RTC wake alarm, allowing CPU suspend between refreshes. During the idle screensaver transition the watcher redraws the cached dashboard frame; the scheduled job redraws it again after each wake. A single physical power-button event exits dashboard mode. This power-state and framebuffer behavior needs a live check on this specific Kindle firmware; the upstream scheduler is tested on Paperwhite 4 firmware 5.17.1.0.3, while this device reports 5.18.1.1.1. The included KindleCron v0.2.0 binary is ARM32 and its upstream AGPL license and README are under `kindle/kron/`.
 
 ## Apps Script
 

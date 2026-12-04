@@ -1,0 +1,8 @@
+{
+  "items": [
+    {
+      "name": "Bật Codex Dashboard",
+      "action": "sh ./start.sh"
+    }
+  ]
+}

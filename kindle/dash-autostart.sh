@@ -1,12 +1,13 @@
 #!/bin/sh
-# Foreground launcher for the Kindle Upstart job.
-# Upstart owns this process and respawns it if the dashboard loop exits.
+# Upstart service: run KindleCron and a separate power-button watcher only
+# while dashboard mode is enabled from KUAL.
 
-LOOP=/mnt/us/dash-loop.sh
-LOG=/mnt/us/dash-autostart.log
-LOOP_LOG=/mnt/us/codex-dashboard.log
-ENV_FILE=/mnt/us/dash-autostart.env
-DISABLED=/mnt/us/dash-autostart.disabled
+BASE=/mnt/us
+LOG=$BASE/dash-autostart.log
+ENV_FILE=$BASE/dash-autostart.env
+DISABLED=$BASE/dash-autostart.disabled
+KRON=$BASE/kron/kron
+KRON_DATA=$BASE/kron/data
 
 log() { echo "[dash-autostart] $(date) $*" >> "$LOG"; }
 
@@ -15,23 +16,27 @@ if [ -f "$DISABLED" ]; then
   exit 0
 fi
 
-if [ -f "$ENV_FILE" ]; then
-  . "$ENV_FILE"
-fi
-
-PC="${PC:-}"
-if [ -z "$PC" ]; then
+[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+if [ -z "${PC:-}" ]; then
   log "missing dashboard URL"
   exit 2
 fi
-export PC
-
-if [ ! -f "$LOOP" ]; then
-  log "missing $LOOP"
-  exit 1
+if [ ! -x "$KRON" ]; then
+  log "KindleCron is missing at $KRON"
+  exit 2
 fi
 
-STATE=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
-rm -f /mnt/us/dash-loop.stop
-log "starting dashboard immediately with cached image first (wifi=${STATE:-unknown})"
-exec /bin/sh "$LOOP" >> "$LOOP_LOG" 2>&1
+export PC
+mkdir -p "$KRON_DATA"
+rm -f "$BASE/dash-loop.stop" "$BASE/dash-exit-requested"
+lipc-set-prop com.lab126.deviced enable_touch 0 >/dev/null 2>&1 || true
+lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 || true
+
+# Keep one event watcher alive while the scheduler sleeps. Idle screensaver
+# transitions redraw the cached PNG; a physical power-button event exits mode.
+if [ ! -f "$BASE/dash-button-watcher.pid" ] || ! kill -0 "$(cat "$BASE/dash-button-watcher.pid" 2>/dev/null)" 2>/dev/null; then
+  /bin/sh "$BASE/dash-button-watcher.sh" &
+fi
+
+log "starting KindleCron daemon"
+exec "$KRON" -dir "$KRON_DATA" daemon >> "$LOG" 2>&1

@@ -1,0 +1,4 @@
+kindle/*.sh text eol=lf
+kindle/**/*.sh text eol=lf
+kindle/*.conf text eol=lf
+kindle/**/*.conf text eol=lf
