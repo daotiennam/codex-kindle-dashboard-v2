@@ -43,7 +43,7 @@ render_cached_frame() {
 }
 
 while [ ! -f "$STOP" ]; do
-  EVENT=$(lipc-wait-event -s 600 com.lab126.powerd goingToScreenSaver outOfScreenSaver 2>/dev/null)
+  EVENT=$(lipc-wait-event -s 600 com.lab126.powerd goingToScreenSaver,outOfScreenSaver 2>/dev/null)
   [ -f "$STOP" ] && break
   case "$EVENT" in
     *"goingToScreenSaver 2"*|*"outOfScreenSaver 1"*) request_exit ;;
