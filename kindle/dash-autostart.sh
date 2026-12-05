@@ -28,7 +28,7 @@ fi
 
 export PC
 mkdir -p "$KRON_DATA"
-"$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 5m" \
+"$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 1m" \
   /bin/sh "$BASE/dash-loop.sh" --once >> "$LOG" 2>&1 || exit 2
 "$KRON" -dir "$KRON_DATA" remove codex-clock >> "$LOG" 2>&1 || true
 rm -f "$BASE/dash-loop.stop" "$BASE/dash-exit-requested"

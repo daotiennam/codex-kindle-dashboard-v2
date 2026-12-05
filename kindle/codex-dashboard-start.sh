@@ -23,7 +23,7 @@ if [ -f "$JOB_SOURCE" ]; then
   initctl reload-configuration >> "$LOG" 2>&1 || true
 fi
 initctl stop codex-dashboard >> "$LOG" 2>&1 || true
-"$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 5m" \
+"$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 1m" \
   /bin/sh "$BASE/dash-loop.sh" --once >> "$LOG" 2>&1 || exit 1
 "$KRON" -dir "$KRON_DATA" remove codex-clock >> "$LOG" 2>&1 || true
 "$KRON" -dir "$KRON_DATA" enable codex-dashboard >> "$LOG" 2>&1 || true
@@ -37,4 +37,4 @@ if ! initctl start codex-dashboard >> "$LOG" 2>&1; then
   nohup "$KRON" -dir "$KRON_DATA" daemon >> "$LOG" 2>&1 &
 fi
 /bin/sh "$BASE/dash-loop.sh" --once >> "$BASE/codex-dashboard.log" 2>&1 &
-echo "[launcher] dashboard active; image interval=5m; custom clock hidden; touch disabled" >> "$LOG"
+echo "[launcher] dashboard active; image interval=1m; custom clock hidden; touch disabled" >> "$LOG"

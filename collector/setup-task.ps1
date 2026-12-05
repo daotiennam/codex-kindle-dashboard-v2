@@ -20,7 +20,7 @@ if (`$LASTEXITCODE -ne 0) { throw "Codex collector exited with `$LASTEXITCODE" }
 "@
 Set-Content -LiteralPath $runner -Value $runnerText -Encoding UTF8
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$runner`""
-$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
 Register-ScheduledTask -TaskName 'Codex Kindle Usage Bridge' -Action $action -Trigger $trigger -Settings $settings -Description 'Posts local Codex usage to the private dashboard bridge.' -Force | Out-Null
-Write-Host "Scheduled every 5 minutes. Encrypted local credential: $credPath"
+Write-Host "Scheduled every 1 minute. Encrypted local credential: $credPath"
