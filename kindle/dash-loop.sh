@@ -28,15 +28,38 @@ battery_level() {
   echo "$VALUE"
 }
 
+restore_default_route() {
+  # Some Kindle Wi-Fi wake cycles report CONNECTED and install host routes for
+  # DNS, but omit the default gateway. Derive the gateway from those observed
+  # DNS routes instead of assuming a fixed router address.
+  ip route show default 2>/dev/null | grep -q '^default ' && return 0
+
+  GW=$(ip route show 8.8.8.8 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i=="via") {print $(i+1); exit}}')
+  [ -n "$GW" ] || GW=$(ip route show 8.8.4.4 2>/dev/null | awk '{for (i=1; i<=NF; i++) if ($i=="via") {print $(i+1); exit}}')
+  [ -n "$GW" ] || GW=$(route -n 2>/dev/null | awk '($1=="8.8.8.8" || $1=="8.8.4.4") && $2!="0.0.0.0" {print $2; exit}')
+  if [ -z "$GW" ]; then
+    log "Wi-Fi connected but no default route or DNS gateway route found"
+    return 1
+  fi
+
+  ip route add default via "$GW" dev wlan0 >> "$LOG" 2>&1 || true
+  if ip route show default 2>/dev/null | grep -q '^default '; then
+    log "restored missing default route via $GW"
+    return 0
+  fi
+  log "failed to restore default route via $GW"
+  return 1
+}
+
 wifi_on() {
   STATE=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
-  [ "$STATE" = CONNECTED ] && return 0
+  if [ "$STATE" = CONNECTED ]; then restore_default_route; return $?; fi
   lipc-set-prop com.lab126.wifid enable 1 >/dev/null 2>&1 || true
   wpa_cli -i wlan0 reassociate >/dev/null 2>&1 || true
   tries=0
   while [ "$tries" -lt 30 ]; do
     STATE=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
-    [ "$STATE" = CONNECTED ] && return 0
+    if [ "$STATE" = CONNECTED ]; then restore_default_route; return $?; fi
     sleep 2
     tries=$((tries + 1))
   done
