@@ -271,28 +271,29 @@ def render(data, output):
     # Reference layout: leave the first 64 px for Kindle's native status bar.
     left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    credit_x, credit_y, credit_w, credit_h = 880, 100, 180, 164
+    credit_x, credit_y, credit_w, credit_h = 880, 100, 180, 220
 
     # Separate session/week meters, ordered as in the user's reference.
     # Filled bars represent the remaining quota shown beside each heading.
     session_x, session_w = 10, 398
     week_x, week_w = 468, 396
-    text(d, (session_x+10, 99), "PHIÊN 5 GIỜ", 28, True)
+    text(d, (session_x+10, 99), "5 GIỜ", 28, True)
     text(d, (session_x+session_w, 99), f"CÒN {five_left}%", 25, True, DARK, anchor="rt")
     bar(d, session_x, 154, session_w, 38, five_left)
-    text(d, (session_x, 215), f"Đặt lại: {five_reset}", 22, False, DARK)
+    text(d, (session_x, 215), f"Đặt lại: {five_reset}", 29, False, DARK)
 
-    text(d, (week_x+4, 99), "TUẦN 7 NGÀY", 26, True)
-    text(d, (week_x+week_w, 99), f"CÒN {week_left}%", 24, True, DARK, anchor="rt")
+    text(d, (week_x+4, 99), "7 NGÀY", 28, True)
+    text(d, (week_x+week_w, 99), f"CÒN {week_left}%", 25, True, DARK, anchor="rt")
     bar(d, week_x, 154, week_w, 38, week_left)
-    text(d, (week_x, 215), f"Đặt lại: {week_reset}", 22, False, DARK)
+    text(d, (week_x, 215), f"Đặt lại: {week_reset}", 29, False, DARK)
 
     # Credit card uses the prominent type and top-right placement from the reference.
-    d.rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
-                 (credit_y+credit_h)*SCALE), outline=BLACK, width=3*SCALE)
-    text(d, (credit_x+credit_w/2, credit_y+28), "SỐ CREDIT", 24, True, anchor="mt")
-    text(d, (credit_x+credit_w/2, credit_y+130), credit if credit is not None else "—",
-         72, True, anchor="mm")
+    d.rounded_rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
+                         (credit_y+credit_h)*SCALE), radius=16*SCALE,
+                        outline=BLACK, width=3*SCALE)
+    text(d, (credit_x+credit_w/2, credit_y+30), "Credit", 34, True, anchor="mt")
+    text(d, (credit_x+credit_w/2, credit_y+143), credit if credit is not None else "—",
+         78, True, anchor="mm")
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
