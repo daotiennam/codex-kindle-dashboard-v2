@@ -39,12 +39,12 @@ REFRESH_SECONDS = 60
 
 def refresher():
     while True:
+        started = time.monotonic()
         try: refresh()
         except Exception as exc: logging.exception('dashboard refresh failed: %s',type(exc).__name__)
-        time.sleep(REFRESH_SECONDS)
+        time.sleep(max(0.0, REFRESH_SECONDS - (time.monotonic() - started)))
 try: refresh()
 except Exception as exc: logging.exception('initial refresh failed: %s',type(exc).__name__)
 threading.Thread(target=refresher,name='refresh',daemon=True).start()
 server=ThreadingHTTPServer((CONFIG['bind'],int(CONFIG['port'])),Handler)
 logging.info('relay serving on %s:%s',CONFIG['bind'],CONFIG['port']); server.serve_forever()
-
