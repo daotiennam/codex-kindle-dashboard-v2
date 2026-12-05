@@ -10,6 +10,7 @@ TMP=/mnt/us/dash.png.tmp
 LOG=/mnt/us/codex-dashboard.log
 FBINK=/mnt/us/libkh/bin/fbink
 FBINK_FALLBACK=/usr/bin/fbink
+CLOCK_SCRIPT=/mnt/us/dash-clock.sh
 LOW_BATTERY=15
 CRITICAL_BATTERY=5
 STATUSBAR_HEIGHT=64
@@ -93,7 +94,6 @@ show_low_battery_warning() {
 
 cleanup() {
   wifi_off
-  lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 || true
   rm -f "$TMP"
 }
 trap cleanup EXIT
@@ -137,6 +137,7 @@ else
 fi
 
 wifi_off
+if [ -x "$CLOCK_SCRIPT" ]; then /bin/sh "$CLOCK_SCRIPT"; fi
 if [ "$BATTERY" -gt "$LOW_BATTERY" ] && [ -f "$LOW_BATTERY_MARKER" ]; then
   rm -f "$LOW_BATTERY_MARKER"
   log "battery recovered above ${LOW_BATTERY}%"

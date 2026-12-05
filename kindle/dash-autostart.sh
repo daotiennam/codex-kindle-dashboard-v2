@@ -30,10 +30,12 @@ export PC
 mkdir -p "$KRON_DATA"
 rm -f "$BASE/dash-loop.stop" "$BASE/dash-exit-requested"
 lipc-set-prop com.lab126.deviced enable_touch 0 >/dev/null 2>&1 || true
-lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 || true
+# The one-minute local clock job keeps dashboard mode visible between image
+# downloads. Disable-CodexDashboard.sh restores normal Kindle power behavior.
+lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 || true
 
-# Keep one event watcher alive while the scheduler sleeps. Idle screensaver
-# transitions redraw the cached PNG; a physical power-button event exits mode.
+# Keep one event watcher alive. It exits dashboard mode on a physical
+# power-button event; touchscreen input remains disabled while active.
 if [ ! -f "$BASE/dash-button-watcher.pid" ] || ! kill -0 "$(cat "$BASE/dash-button-watcher.pid" 2>/dev/null)" 2>/dev/null; then
   /bin/sh "$BASE/dash-button-watcher.sh" &
 fi

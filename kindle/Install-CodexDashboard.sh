@@ -22,10 +22,11 @@ trap restore_root_ro EXIT
 . "$BASE/codex-dashboard.env"
 case "${PC:-}" in https://*/*/dash.png) ;; *) fail 'PC URL is missing or invalid.';; esac
 cp "$BASE/dash-loop.sh" /mnt/us/dash-loop.sh || fail 'Could not install loop.'
+cp "$BASE/dash-clock.sh" /mnt/us/dash-clock.sh || fail 'Could not install minute clock.'
 cp "$BASE/dash-autostart.sh" /mnt/us/dash-autostart.sh || fail 'Could not install launcher.'
 cp "$BASE/codex-dashboard.env" /mnt/us/dash-autostart.env || fail 'Could not install URL.'
 if [ -s "$BASE/dashboard-initial.png" ]; then cp "$BASE/dashboard-initial.png" /mnt/us/dash.png || fail 'Could not install initial dashboard image.'; fi
-chmod 755 /mnt/us/dash-loop.sh /mnt/us/dash-autostart.sh
+chmod 755 /mnt/us/dash-loop.sh /mnt/us/dash-clock.sh /mnt/us/dash-autostart.sh
 rm -f /mnt/us/dash-loop.stop /mnt/us/dash-autostart.disabled
 sync
 say 'Remounting root filesystem read-write for Upstart job installation.'
