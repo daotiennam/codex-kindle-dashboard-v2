@@ -9,3 +9,4 @@ kindle/kron/kron/
 collector/run-collector.ps1
 __pycache__/
 *.py[cod]
+pos-dashboard-demo.png

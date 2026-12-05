@@ -36,6 +36,7 @@ function doGet(e) {
   const tomorrow = new Date(start.getTime() + 24*60*60*1000);
   const afterTomorrow = new Date(tomorrow.getTime() + 24*60*60*1000);
   const calendar = CalendarApp.getDefaultCalendar();
+  const pos = getPosOrders_(props);
   const payload = {
     ok:true, updated_at:new Date().toISOString(), timezone:tz,
     today_label:weekdayVi_(start)+' · '+Utilities.formatDate(start,tz,'dd/MM/yyyy'),
@@ -45,9 +46,54 @@ function doGet(e) {
     tasks:openTasks_(tz),
     codex:parseStored_(props.getProperty('CODEX_USAGE')),
     codex_raw:props.getProperty('CODEX_RAW') || '',
-    codex_updated_at:props.getProperty('CODEX_UPDATED_AT') || null
+    codex_updated_at:props.getProperty('CODEX_UPDATED_AT') || null,
+    pos:pos
   };
   return json_(payload);
+}
+
+/** Read-only server-side POS polling. Never return/store the API key in JSON. */
+function getPosOrders_(props) {
+  const shopId = props.getProperty('POS_SHOP_ID') || '1290034790';
+  const apiKey = props.getProperty('POS_API_KEY');
+  const cached = parseStored_(props.getProperty('POS_ORDERS_CACHE'));
+  if (!apiKey) return Object.assign({}, cached, {error:'Thiếu POS_API_KEY trong Script Properties'});
+
+  const fields = ['id','inserted_at','status','status_name','total_price','partner'];
+  const query = [
+    'api_key=' + encodeURIComponent(apiKey),
+    'page_size=20', 'page_number=1',
+    'option_sort=inserted_at_desc', 'include_removed=0'
+  ].concat(fields.map(function(field) { return 'fields%5B%5D=' + encodeURIComponent(field); })).join('&');
+  const url = 'https://pos.pages.fm/api/v1/shops/' + encodeURIComponent(shopId) + '/orders?' + query;
+  try {
+    const response = UrlFetchApp.fetch(url, {method:'get', muteHttpExceptions:true, headers:{Accept:'application/json'}});
+    const code = response.getResponseCode();
+    if (code < 200 || code >= 300) {
+      // Do not include the response body: it can contain account details or request URLs.
+      return Object.assign({}, cached, {error:'Pancake API trả HTTP ' + code});
+    }
+    const body = JSON.parse(response.getContentText());
+    if (body.success === false || !Array.isArray(body.data))
+      return Object.assign({}, cached, {error:'Pancake API không trả danh sách đơn hợp lệ'});
+    const orders = body.data.map(function(order) {
+      const partner = order.partner || {};
+      return {
+        id:String(order.id == null ? '' : order.id),
+        inserted_at:order.inserted_at || '',
+        status:order.status,
+        status_name:order.status_name || '',
+        total_price:Number(order.total_price || 0),
+        carrier:partner.partner_name || ''
+      };
+    });
+    const result = {orders:orders,total_entries:Number(body.total_entries || orders.length),updated_at:new Date().toISOString()};
+    props.setProperty('POS_ORDERS_CACHE', JSON.stringify(result));
+    return result;
+  } catch (err) {
+    // Keep the last good snapshot so transient network errors do not blank the Kindle.
+    return Object.assign({}, cached, {error:'Không lấy được dữ liệu POS; đang giữ bản gần nhất'});
+  }
 }
 
 function calendarEvents_(calendar, from, to, tz) {
