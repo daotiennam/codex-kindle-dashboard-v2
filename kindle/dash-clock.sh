@@ -19,11 +19,11 @@ lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 || true
 # Only clear the reserved clock strip (below the native Kindle status bar).
 if [ -x "$FBINK" ]; then
   "$FBINK" -k top=64,left=20,width=300,height=68 -W DU >> "$LOG" 2>&1 || true
-  "$FBINK" -x 1 -y 0 -S 2 -Y 70 -W DU "$CLOCK" >> "$LOG" 2>&1
+  "$FBINK" -x 1 -y 0 -S 4 -Y 70 -W DU "$CLOCK" >> "$LOG" 2>&1
   RESULT=$?
 else
   "$FBINK_FALLBACK" -k top=64,left=20,width=300,height=68 -W DU >> "$LOG" 2>&1 || true
-  "$FBINK_FALLBACK" -x 1 -y 0 -S 2 -Y 70 -W DU "$CLOCK" >> "$LOG" 2>&1
+  "$FBINK_FALLBACK" -x 1 -y 0 -S 4 -Y 70 -W DU "$CLOCK" >> "$LOG" 2>&1
   RESULT=$?
 fi
 
