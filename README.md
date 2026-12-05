@@ -4,7 +4,7 @@ This project targets the jailbroken Kindle Paperwhite (10th generation, 1072×14
 
 ## How the screen stays current
 
-The Kindle cannot run a live web widget on its e-ink screen. Its dashboard frame is refreshed once per minute from the local Windows relay. The screen shows the 5-hour and 7-day remaining Codex limits, account Credit, the sum of `total_price` for the 15 newest visible POS orders, and rows with ID, carrier, creation time, and status. Per-order amounts, tasks, and calendar are omitted. The image begins below Kindle's native status bar, so the device clock, Wi-Fi, and battery remain visible. The Kindle skips an e-ink redraw when the downloaded frame is unchanged.
+The Kindle cannot run a live web widget on its e-ink screen. Its dashboard frame is refreshed once per minute from the local Windows relay. The screen shows the 5-hour and 7-day remaining Codex limits, account Credit, the POS COD sum for confirmed orders among the 15 newest visible rows, and rows with ID, carrier, creation time, and status. Per-order amounts, tasks, and calendar are omitted. The image begins below Kindle's native status bar, so the device clock, Wi-Fi, and battery remain visible. The Kindle skips an e-ink redraw when the downloaded frame is unchanged.
 
 Data flow:
 
@@ -35,7 +35,7 @@ KindleCron uses the Kindle `readyToSuspend` window to set the RTC wake alarm whe
 
 ## Pancake POS connection
 
-The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders, computes the sum of `total_price` across the 15 rows shown on the Kindle, and returns that aggregate alongside order ID, status, creation time, and carrier. Individual order amounts are not returned to the dashboard. The table shows creation time instead of total amount, converted from Pancake UTC to Vietnam time. It excludes customer names, phone numbers, addresses, notes, and the API key. The default shop ID is `1290034790`.
+The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders, sums `money_to_collect` for confirmed (`status=1`) orders among the 15 rows shown on the Kindle, and returns that COD aggregate alongside order ID, status, creation time, and carrier. Individual order amounts are not returned to the dashboard. The table shows creation time instead of total amount, converted from Pancake UTC to Vietnam time. It excludes customer names, phone numbers, addresses, notes, and the API key. The default shop ID is `1290034790`.
 
 The shop ID and API key are already stored in the Apps Script project's server-side **Script properties**:
 

@@ -59,7 +59,7 @@ function getPosOrders_(props) {
   const cached = parseStored_(props.getProperty('POS_ORDERS_CACHE'));
   if (!apiKey) return Object.assign({}, cached, {error:'Thiếu POS_API_KEY trong Script Properties'});
 
-  const fields = ['id','status','status_name','inserted_at','partner','total_price'];
+  const fields = ['id','status','status_name','inserted_at','partner','money_to_collect'];
   const query = [
     'api_key=' + encodeURIComponent(apiKey),
     'page_size=20', 'page_number=1',
@@ -76,14 +76,17 @@ function getPosOrders_(props) {
     const body = JSON.parse(response.getContentText());
     if (body.success === false || !Array.isArray(body.data))
       return Object.assign({}, cached, {error:'Pancake API không trả danh sách đơn hợp lệ'});
-    // The Kindle shows 15 rows at once. Only return their combined sales total;
-    // individual order values stay out of the dashboard payload and table.
+    // Match the POS COD footer: sum COD amounts for confirmed orders among the
+    // 15 rows shown on the Kindle. Individual order amounts stay private.
     const visibleOrders = body.data.slice(0, 15);
-    const hasAllPrices = visibleOrders.every(function(order) {
-      return order.total_price != null && isFinite(Number(order.total_price));
+    const confirmedOrders = visibleOrders.filter(function(order) {
+      return Number(order.status) === 1;
     });
-    const totalSales = hasAllPrices ? visibleOrders.reduce(function(sum, order) {
-      return sum + Number(order.total_price);
+    const hasAllCodAmounts = confirmedOrders.every(function(order) {
+      return order.money_to_collect != null && isFinite(Number(order.money_to_collect));
+    });
+    const codTotal = hasAllCodAmounts ? confirmedOrders.reduce(function(sum, order) {
+      return sum + Number(order.money_to_collect);
     }, 0) : null;
     const orders = body.data.map(function(order) {
       const partner = order.partner || {};
@@ -98,8 +101,8 @@ function getPosOrders_(props) {
     const result = {
       orders:orders,
       total_entries:Number(body.total_entries || orders.length),
-      total_sales:totalSales == null ? null : Math.round(totalSales),
-      sales_order_count:visibleOrders.length,
+      total_sales:codTotal == null ? null : Math.round(codTotal),
+      sales_order_count:confirmedOrders.length,
       updated_at:new Date().toISOString()
     };
     props.setProperty('POS_ORDERS_CACHE', JSON.stringify(result));
