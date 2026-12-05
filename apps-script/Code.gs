@@ -59,7 +59,7 @@ function getPosOrders_(props) {
   const cached = parseStored_(props.getProperty('POS_ORDERS_CACHE'));
   if (!apiKey) return Object.assign({}, cached, {error:'Thiếu POS_API_KEY trong Script Properties'});
 
-  const fields = ['id','status','status_name','inserted_at','partner'];
+  const fields = ['id','status','status_name','inserted_at','partner','total_price'];
   const query = [
     'api_key=' + encodeURIComponent(apiKey),
     'page_size=20', 'page_number=1',
@@ -76,6 +76,15 @@ function getPosOrders_(props) {
     const body = JSON.parse(response.getContentText());
     if (body.success === false || !Array.isArray(body.data))
       return Object.assign({}, cached, {error:'Pancake API không trả danh sách đơn hợp lệ'});
+    // The Kindle shows 15 rows at once. Only return their combined sales total;
+    // individual order values stay out of the dashboard payload and table.
+    const visibleOrders = body.data.slice(0, 15);
+    const hasAllPrices = visibleOrders.every(function(order) {
+      return order.total_price != null && isFinite(Number(order.total_price));
+    });
+    const totalSales = hasAllPrices ? visibleOrders.reduce(function(sum, order) {
+      return sum + Number(order.total_price);
+    }, 0) : null;
     const orders = body.data.map(function(order) {
       const partner = order.partner || {};
       return {
@@ -86,7 +95,13 @@ function getPosOrders_(props) {
         carrier:partner.partner_name || ''
       };
     });
-    const result = {orders:orders,total_entries:Number(body.total_entries || orders.length),updated_at:new Date().toISOString()};
+    const result = {
+      orders:orders,
+      total_entries:Number(body.total_entries || orders.length),
+      total_sales:totalSales == null ? null : Math.round(totalSales),
+      sales_order_count:visibleOrders.length,
+      updated_at:new Date().toISOString()
+    };
     props.setProperty('POS_ORDERS_CACHE', JSON.stringify(result));
     return result;
   } catch (err) {

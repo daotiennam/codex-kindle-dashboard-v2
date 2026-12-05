@@ -6,6 +6,7 @@ import os
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -218,10 +219,31 @@ def _pos_time(value):
 
 
 def _money_vnd(value):
+    if value is None:
+        return "— đ"
     try:
-        return f"{int(float(value or 0)):,}".replace(",", ".") + " ₫"
-    except (TypeError, ValueError, OverflowError):
-        return "—"
+        return f"{int(Decimal(str(value))):,}".replace(",", ".") + " đ"
+    except (InvalidOperation, TypeError, ValueError, OverflowError):
+        return "— đ"
+
+
+def _pos_sales(pos, orders, visible_count):
+    """Use the bridge's aggregate; fall back to sample order values for previews."""
+    if pos.get("total_sales") is not None:
+        try:
+            return Decimal(str(pos["total_sales"]))
+        except (InvalidOperation, TypeError, ValueError):
+            return None
+    values = []
+    for order in orders[:visible_count]:
+        raw = order.get("total_price")
+        if raw is None:
+            continue
+        try:
+            values.append(Decimal(str(raw)))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+    return sum(values, Decimal(0)) if values else None
 
 
 def _carrier(order):
@@ -297,8 +319,12 @@ def render(data, output):
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
-    total_orders = pos.get("total_entries", data.get("pos_order_count", len(orders)))
-    section_text(d, (left+2, 292), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
+    row_y, row_h = 436, 64
+    max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
+    visible_orders = orders[:max_rows]
+    total_sales = _pos_sales(pos, orders, max_rows)
+    section_text(d, (left+2, 292), "DOANH SỐ:", 39, True)
+    section_text(d, (825, 292), _money_vnd(total_sales), 39, True, anchor="rt")
     rule(d, (left+8, 350, right-8, 350), 110, 3)
     header_y, header_h = 366, 58
     # Keep order IDs and carrier on the left, creation time in the center, and status on the right.
@@ -309,13 +335,11 @@ def render(data, output):
     text(d, ((x2+x3)/2, header_y+17), "Thời gian tạo", 24, True, anchor="mt")
     text(d, (1046, header_y+17), "Trạng thái", 24, True, anchor="rt")
 
-    row_y, row_h = 436, 64
-    max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     if not orders:
         err = pos.get("error") or data.get("pos_error")
         label = "Lỗi đồng bộ POS — kiểm tra Apps Script" if err else "Chưa có đơn hàng POS."
         section_text(d, (left+12, row_y+14), label, 24, False, MID)
-    for index, order in enumerate(orders[:max_rows]):
+    for index, order in enumerate(visible_orders):
         y = row_y + index*row_h
         row_fill = 248 if index % 2 == 0 else WHITE
         d.rectangle((14*SCALE, y*SCALE, x1*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
