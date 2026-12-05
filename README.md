@@ -35,7 +35,7 @@ KindleCron uses the Kindle `readyToSuspend` window to set the RTC wake alarm whe
 
 ## Pancake POS connection
 
-The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders and returns only order ID, creation time, status, total, and carrier. It excludes customer names, phone numbers, addresses, notes, and the API key. The default shop ID is `1290034790`.
+The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders and returns only order ID, status, POS payable amount (`money_to_collect`, with `total_price` as a fallback), and carrier. Creation time is used only to sort the newest orders and is hidden from the Kindle table. It excludes customer names, phone numbers, addresses, notes, and the API key. The default shop ID is `1290034790`.
 
 The shop ID and API key are already stored in the Apps Script project's server-side **Script properties**:
 

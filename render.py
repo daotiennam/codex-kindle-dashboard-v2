@@ -290,11 +290,13 @@ def render(data, output):
         d.rectangle((lane_x*SCALE, (frame_y+54)*SCALE,
                      (lane_x+session_width)*SCALE, (frame_y+frame_h-3)*SCALE), fill=190)
 
-    # Reset keys sit directly below the meter: gray is session, black is week.
-    d.rectangle((left*SCALE, 279*SCALE, (left+80)*SCALE, 319*SCALE), fill=190)
-    text(d, (left+91, 279), f": {week_reset}", 26, False, DARK)
-    d.rectangle((457*SCALE, 279*SCALE, 538*SCALE, 319*SCALE), fill=BLACK)
-    text(d, (549, 279), f": {five_reset}", 26, False, DARK)
+    # Show remaining quota beside each reset time; color matches its meter lane.
+    d.rectangle((left*SCALE, 279*SCALE, (left+108)*SCALE, 319*SCALE), fill=BLACK)
+    text(d, (left+54, 299), f"CÒN {week_left}%", 17, True, WHITE, anchor="mm")
+    text(d, (left+120, 279), week_reset, 22, False, DARK)
+    d.rectangle((457*SCALE, 279*SCALE, 565*SCALE, 319*SCALE), fill=190)
+    text(d, (511, 299), f"CÒN {five_left}%", 17, True, BLACK, anchor="mm")
+    text(d, (577, 279), five_reset, 22, False, DARK)
 
     # Credit card uses the prominent type and top-right placement from the reference.
     d.rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
@@ -303,22 +305,20 @@ def render(data, output):
     text(d, (credit_x+credit_w/2, credit_y+130), credit if credit is not None else "—",
          87, True, anchor="mm")
 
-    # POS order table below the quota block, in the same compact five-column grid.
+    # POS order table below the quota block. Hide creation time as requested.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
     total_orders = pos.get("total_entries", data.get("pos_order_count", len(orders)))
     section_text(d, (left+2, 399), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
     rule(d, (left+8, 457, right-8, 457), 110, 3)
     header_y, header_h = 474, 61
-    x1, x2, x3, x4 = 430, 438, 644, 850
+    x1, x2, x3 = 430, 438, 742
     d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)
     text(d, (42, header_y+17), "ID", 18, True)
     text(d, (344, header_y+17), "VC", 18, True, anchor="mt")
-    text(d, ((x2+x3)/2, header_y+17), "Thời gian tạo", 17, False, anchor="mt")
-    rule(d, (x3, header_y+3, x3, header_y+header_h-2), 190, 1)
-    text(d, ((x3+x4)/2, header_y+17), "Tổng tiền", 17, False, anchor="mt")
-    text(d, (1046, header_y+17), "Trạng thái", 17, False, anchor="rt")
+    text(d, ((x2+x3)/2, header_y+17), "Tổng tiền", 24, True, anchor="mt")
+    text(d, (1046, header_y+17), "Trạng thái", 24, True, anchor="rt")
 
-    row_y, row_h = 550, 49
+    row_y, row_h = 550, 64
     max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     if not orders:
         err = pos.get("error") or data.get("pos_error")
@@ -329,25 +329,24 @@ def render(data, output):
         row_fill = 248 if index % 2 == 0 else WHITE
         d.rectangle((14*SCALE, y*SCALE, x1*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
         d.rectangle((x2*SCALE, y*SCALE, 1058*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
-        order_id = text_fit(d, order.get("id", "—"), 265, 18, False)
-        text(d, (42, y+10), order_id, 18, False, 48)
+        order_id = text_fit(d, order.get("id", "—"), 265, 25, False)
+        text(d, (42, y+14), order_id, 25, False, 48)
         carrier = _carrier(order)
         badge_fill = 128 if carrier in {"GHN", "GHTK"} else 48
-        badge_width = max(52, min(90, int(d.textlength(carrier, font=font(16, True))/SCALE)+20))
-        bx, by = 296, y+8
-        d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+35)*SCALE),
-                            radius=6*SCALE, fill=badge_fill)
-        text(d, (bx+badge_width/2, by+17), carrier, 15, True, WHITE, anchor="mm")
-        text(d, ((x2+x3)/2, y+11), _pos_time(order.get("inserted_at")), 16, False, BLACK, anchor="mt")
-        text(d, (x4-14, y+11), _money_vnd(order.get("total_price")), 16, False, BLACK, anchor="rt")
-        status = text_fit(d, _status(order), 170, 15, True)
-        sw = min(186, max(86, int(d.textlength(status, font=font(15, True))/SCALE)+24))
+        badge_width = max(72, min(112, int(d.textlength(carrier, font=font(22, True))/SCALE)+28))
+        bx, by = 296, y+12
+        d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+45)*SCALE),
+                            radius=7*SCALE, fill=badge_fill)
+        text(d, (bx+badge_width/2, by+22), carrier, 21, True, WHITE, anchor="mm")
+        text(d, ((x2+x3)/2, y+15), _money_vnd(order.get("amount_display", order.get("total_price"))), 22, True, BLACK, anchor="mt")
+        status = text_fit(d, _status(order), 220, 21, True)
+        sw = min(240, max(108, int(d.textlength(status, font=font(21, True))/SCALE)+30))
         sx = 1058-sw-4
         st = status.lower()
         status_fill = 48 if "xác nhận" in st or "đã nhận" in st else 128 if "gửi hàng" in st or "đóng hàng" in st else 178 if "mới" in st or "chờ" in st else 82 if "hủy" in st or "xóa" in st else 110
-        d.rounded_rectangle((sx*SCALE, (y+7)*SCALE, (sx+sw)*SCALE, (y+42)*SCALE),
-                            radius=6*SCALE, fill=status_fill)
-        text(d, (sx+sw/2, y+24), status, 14, True, WHITE, anchor="mm")
+        d.rounded_rectangle((sx*SCALE, (y+8)*SCALE, (sx+sw)*SCALE, (y+54)*SCALE),
+                            radius=7*SCALE, fill=status_fill)
+        text(d, (sx+sw/2, y+31), status, 20, True, WHITE, anchor="mm")
         rule(d, (14, y+row_h-2, x1, y+row_h-2), 225, 1)
         rule(d, (x2, y+row_h-2, 1058, y+row_h-2), 225, 1)
 
