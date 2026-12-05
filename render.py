@@ -198,103 +198,150 @@ def account_credit(data):
     return None
 
 
+def _pos_time(value):
+    if not value:
+        return "—"
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        # Pancake order timestamps are UTC; some API responses omit the Z suffix.
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return "—"
+    local = parsed.astimezone(timezone(timedelta(hours=7)))
+    now = datetime.now(timezone(timedelta(hours=7)))
+    if local.date() == now.date():
+        return local.strftime("%H:%M")
+    if local.date() == (now.date() - timedelta(days=1)):
+        return local.strftime("%H:%M") + " hôm qua"
+    return local.strftime("%H:%M %d/%m")
+
+
+def _money_vnd(value):
+    try:
+        return f"{int(float(value or 0)):,}".replace(",", ".") + " ₫"
+    except (TypeError, ValueError, OverflowError):
+        return "—"
+
+
+def _carrier(order):
+    value = str(order.get("carrier", "") or "").lower()
+    if "ghn" in value or "giao hàng nhanh" in value:
+        return "GHN"
+    if "shopee" in value or "spx" in value:
+        return "SPX"
+    if "viettel" in value or "vtp" in value:
+        return "VTP"
+    if "j&t" in value or "jt express" in value:
+        return "J&T"
+    if "ghtk" in value or "tiết kiệm" in value:
+        return "GHTK"
+    return value.upper()[:6] if value else "—"
+
+
+def _status(order):
+    localized = {
+        0: "Mới", 17: "Chờ xác nhận", 11: "Chờ hàng", 12: "Chờ in",
+        13: "Đã in", 20: "Đã đặt hàng", 1: "Đã xác nhận",
+        8: "Đang đóng hàng", 9: "Chờ chuyển hàng", 2: "Đã gửi hàng",
+        3: "Đã nhận", 16: "Đã thu tiền", 4: "Đang hoàn",
+        15: "Hoàn một phần", 5: "Đã hoàn", 6: "Đã hủy", 7: "Đã xóa",
+    }
+    try:
+        status_code = int(order.get("status"))
+    except (TypeError, ValueError):
+        status_code = None
+    if status_code in localized:
+        return localized[status_code]
+    return str(order.get("status_name", "") or "Không rõ").strip()
+
+
 def render(data, output):
     """Render the reference layout below the untouched native Kindle status bar."""
     image = Image.new("L", (WIDTH*SCALE, HEIGHT*SCALE), WHITE)
     d = ImageDraw.Draw(image)
     usage = normalize_usage(data)
-    calendar = data.get("calendar", {})
-    today = calendar.get("today", []) or []
-    tomorrow = calendar.get("tomorrow", []) or []
-    tasks = [task for task in data.get("tasks", []) if not task.get("completed", False)]
-    today_label = data.get("calendar_today_label", "LỊCH HÔM NAY")
-    tomorrow_label = data.get("tomorrow_label", "NGÀY MAI")
+    orders = data.get("pos", {}).get("orders", data.get("pos_orders", []))
+    orders = orders if isinstance(orders, list) else []
     five_left = _remaining(usage.get("session_5h_percent", 0))
     week_left = _remaining(usage.get("seven_day_percent", usage.get("weekly_percent", 0)))
     five_reset = usage.get("session_5h_reset", "—")
     week_reset = usage.get("seven_day_reset", "—")
-    now = datetime.now(timezone(timedelta(hours=7)))
 
-    # Reserve the first 64 px for the Kindle's own time, Wi-Fi, and battery bar.
-    left, right = 24, WIDTH - 24
+    # Reference layout: leave the first 64 px for Kindle's native status bar.
+    left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    credit_x, credit_w = WIDTH - 180, 156
+    credit_x, credit_y, credit_w, credit_h = 880, 100, 180, 220
 
-    # Quotas follow the supplied two-row composition; remaining means quota left.
-    text(d, (left, 76), "PHIÊN 5 GIỜ", 37, True)
-    text(d, (right-180, 76), f"CÒN {five_left}%", 37, True, DARK, anchor="ra")
-    bar(d, left, 126, right - left, 26, five_left)
-    text(d, (left, 186), f"Đặt lại: {five_reset}", 27, False, DARK)
+    # Separate session/week meters, ordered as in the user's reference.
+    # Filled bars represent the remaining quota shown beside each heading.
+    session_x, session_w = 10, 398
+    week_x, week_w = 468, 396
+    text(d, (session_x+10, 99), "5 GIỜ", 28, True)
+    text(d, (session_x+session_w, 99), f"CÒN {five_left}%", 25, True, DARK, anchor="rt")
+    bar(d, session_x, 154, session_w, 38, five_left)
+    text(d, (session_x, 215), f"Đặt lại: {five_reset}", 29, False, DARK)
 
-    text(d, (left, 246), "TUẦN 7 NGÀY", 37, True)
-    text(d, (credit_x - 24, 246), f"CÒN {week_left}%", 37, True, DARK, anchor="ra")
-    bar(d, left, 296, credit_x - left - 8, 26, week_left)
-    text(d, (left, 356), f"Đặt lại: {week_reset}", 27, False, DARK)
+    text(d, (week_x+4, 99), "7 NGÀY", 28, True)
+    text(d, (week_x+week_w, 99), f"CÒN {week_left}%", 25, True, DARK, anchor="rt")
+    bar(d, week_x, 154, week_w, 38, week_left)
+    text(d, (week_x, 215), f"Đặt lại: {week_reset}", 29, False, DARK)
 
-    # Keep the requested account-credit slot, but do not invent a balance if
-    # the connected Codex account does not provide one in its usage response.
-    rule(d, (credit_x, 222, WIDTH-8, 222), BLACK, 1)
-    rule(d, (WIDTH-8, 222, WIDTH-8, 336), BLACK, 1)
-    rule(d, (credit_x, 336, WIDTH-8, 336), BLACK, 1)
-    rule(d, (credit_x, 222, credit_x, 336), BLACK, 1)
-    text(d, (credit_x + credit_w/2, 258), "SỐ DƯ TÀI KHOẢN", 11, True, anchor="mt")
-    text(d, (credit_x+78, 306), f"{credit} credit" if credit is not None else "— credit",
-         19, True, anchor="mm")
+    # Credit card uses the prominent type and top-right placement from the reference.
+    d.rounded_rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
+                         (credit_y+credit_h)*SCALE), radius=16*SCALE,
+                        outline=BLACK, width=3*SCALE)
+    text(d, (credit_x+credit_w/2, credit_y+30), "Credit", 34, True, anchor="mt")
+    text(d, (credit_x+credit_w/2, credit_y+143), credit if credit is not None else "—",
+         78, True, anchor="mm")
 
-    rule(d, (0, 398, WIDTH, 398), LIGHT, 2)
+    # POS order table below the quota meters; creation time replaces amount.
+    pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
+    total_orders = pos.get("total_entries", data.get("pos_order_count", len(orders)))
+    section_text(d, (left+2, 292), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
+    rule(d, (left+8, 350, right-8, 350), 110, 3)
+    header_y, header_h = 366, 58
+    # Keep order IDs and carrier on the left, creation time in the center, and status on the right.
+    x1, x2, x3 = 500, 508, 770
+    d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)
+    text(d, (42, header_y+17), "ID", 18, True)
+    text(d, (438, header_y+17), "VC", 18, True, anchor="mt")
+    text(d, ((x2+x3)/2, header_y+17), "Thời gian tạo", 24, True, anchor="mt")
+    text(d, (1046, header_y+17), "Trạng thái", 24, True, anchor="rt")
 
-    # Tasks use full-width rows with legible type and generous touch-like spacing.
-    overdue = sum(1 for task in tasks if task.get("overdue"))
-    count = f"{len(tasks)} việc" + (f" · {overdue} quá hạn" if overdue else "")
-    section_text(d, (left+4, 450), "VIỆC CẦN LÀM", 34, True)
-    section_text(d, (right-4, 456), count, 22, False, DARK, anchor="ra")
-    rule(d, (left+4, 497, right-4, 497), BLACK, 2)
-    task_y = 518
-    if not tasks:
-        section_text(d, (left+6, task_y), "Không có việc đang mở.", 27, False, MID)
-    for task in tasks[:4]:
-        title_lines = wrap_section_text(d, task.get("title", ""), right-left-64, 27)
-        row_height = max(68, len(title_lines) * 44 + 24)
-        checkbox_size = 30
-        checkbox_x = left + 8
-        checkbox_y = task_y + (row_height-checkbox_size)//2
-        d.rectangle((checkbox_x*SCALE, checkbox_y*SCALE,
-                     (checkbox_x+checkbox_size)*SCALE, (checkbox_y+checkbox_size)*SCALE),
-                    outline=BLACK, width=2*SCALE)
-        for line_number, title_line in enumerate(title_lines):
-            section_text(d, (left+52, task_y+line_number*44), title_line, 27)
-        if task.get("overdue"):
-            section_text(d, (right-4, task_y), "QUÁ HẠN", 17, True, BLACK, anchor="ra")
-        rule(d, (left+4, task_y+row_height-14, right-4, task_y+row_height-14), LIGHT, 1)
-        task_y += row_height
+    row_y, row_h = 436, 64
+    max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
+    if not orders:
+        err = pos.get("error") or data.get("pos_error")
+        label = "Lỗi đồng bộ POS — kiểm tra Apps Script" if err else "Chưa có đơn hàng POS."
+        section_text(d, (left+12, row_y+14), label, 24, False, MID)
+    for index, order in enumerate(orders[:max_rows]):
+        y = row_y + index*row_h
+        row_fill = 248 if index % 2 == 0 else WHITE
+        d.rectangle((14*SCALE, y*SCALE, x1*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
+        d.rectangle((x2*SCALE, y*SCALE, 1058*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
+        order_id = text_fit(d, order.get("id", "—"), 320, 25, False)
+        text(d, (42, y+14), order_id, 25, False, 48)
+        carrier = _carrier(order)
+        badge_fill = 128 if carrier in {"GHN", "GHTK"} else 48
+        badge_width = max(72, min(112, int(d.textlength(carrier, font=font(22, True))/SCALE)+28))
+        bx, by = 382, y+12
+        d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+45)*SCALE),
+                            radius=7*SCALE, fill=badge_fill)
+        text(d, (bx+badge_width/2, by+22), carrier, 21, True, WHITE, anchor="mm")
+        text(d, ((x2+x3)/2, y+15), _pos_time(order.get("inserted_at")), 22, False, BLACK, anchor="mt")
+        status = text_fit(d, _status(order), 220, 21, True)
+        sw = min(240, max(108, int(d.textlength(status, font=font(21, True))/SCALE)+30))
+        sx = 1058-sw-4
+        st = status.lower()
+        status_fill = 48 if "xác nhận" in st or "đã nhận" in st else 128 if "gửi hàng" in st or "đóng hàng" in st else 178 if "mới" in st or "chờ" in st else 82 if "hủy" in st or "xóa" in st else 110
+        d.rounded_rectangle((sx*SCALE, (y+8)*SCALE, (sx+sw)*SCALE, (y+54)*SCALE),
+                            radius=7*SCALE, fill=status_fill)
+        text(d, (sx+sw/2, y+31), status, 20, True, WHITE, anchor="mm")
+        rule(d, (14, y+row_h-2, x1, y+row_h-2), 225, 1)
+        rule(d, (x2, y+row_h-2, 1058, y+row_h-2), 225, 1)
 
-    tasks_divider_y = max(692, task_y+22)
-    rule(d, (0, tasks_divider_y, WIDTH, tasks_divider_y), LIGHT, 2)
-    section_text(d, (left+6, 850), "LỊCH HÔM NAY", 34, True)
-    section_text(d, (right-4, 858), today_label, 23, True, DARK, anchor="ra")
-    rule(d, (left+6, 896, right-4, 896), BLACK, 2)
-    if today:
-        y = 918
-        for event in today[:4]:
-            event_time = str(event.get("time", ""))
-            section_text(d, (left+6, y), event_time, 25, True)
-            section_text(d, (left+112, y), section_text_fit(d, event.get("title", ""), WIDTH-left-132, 25), 25)
-            rule(d, (left+6, y+48, right-4, y+48), LIGHT, 1)
-            y += 58
-    else:
-        section_text(d, (left+6, 918), "Không có sự kiện nào.", 27, False, MID)
-
-    next_day_heading = tomorrow_label.upper()
-    if not next_day_heading.startswith("NGÀY MAI"):
-        next_day_heading = f"NGÀY MAI · {next_day_heading}"
-    section_text(d, (left+6, 1320), next_day_heading, 28, True, MID)
-    rule(d, (left+6, 1362, right-4, 1362), MID, 2)
-    if tomorrow:
-        event = tomorrow[0]
-        value = f"{event.get('time', '')}  {event.get('title', '')}".strip()
-        section_text(d, (left+6, 1370), section_text_fit(d, value, WIDTH-left-40, 25), 25, False, MID)
-    else:
-        section_text(d, (left+6, 1370), "Chưa có lịch.", 25, False, MID)
+    # Calendar sections are intentionally omitted from this Kindle dashboard.
 
     # FBInk places this cropped content at y=STATUSBAR_HEIGHT, leaving the
     # native Kindle status area intact and updating its clock/battery itself.

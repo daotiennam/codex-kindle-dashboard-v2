@@ -4,16 +4,16 @@ This project targets the jailbroken Kindle Paperwhite (10th generation, 1072×14
 
 ## How the screen stays current
 
-The Kindle cannot run a live web widget on its e-ink screen. Codex usage is collected from the signed-in Codex account every 5 minutes, GitHub Actions builds a fresh Kindle-sized screen every 5 minutes all day, and the Kindle checks the private Pages URL every 5 minutes. The dashboard begins below the native Kindle status bar, so the device clock, Wi-Fi, and battery remain visible. The loop skips e-ink refreshes when the downloaded image is unchanged; scheduled runs can be delayed by GitHub.
+The Kindle cannot run a live web widget on its e-ink screen. Its dashboard frame is refreshed once per minute from the local Windows relay. The screen shows the 5-hour and 7-day remaining Codex limits, account Credit, then the live POS order count and rows with ID, carrier, creation time, and status. The amount column, tasks, and calendar are omitted. The image begins below Kindle's native status bar, so the device clock, Wi-Fi, and battery remain visible. The Kindle skips an e-ink redraw when the downloaded frame is unchanged.
 
 Data flow:
 
-1. The Windows **Codex Dashboard Usage Collector** reads Codex rate limits and the signed-in account credit balance, then sends them to the private Apps Script bridge every 5 minutes. It does not send prompts or conversation text.
-2. Apps Script keeps the raw usage response and returns current Codex limits plus a sanitized snapshot of recent POS orders. Reads and writes require `?token=`. POS credentials stay in Apps Script Script Properties.
-3. GitHub Actions runs `render.py` to fetch the latest bridge JSON and render a `1072×1448` Kindle dashboard with Codex quota, account credit, and the POS order table, then deploys it to the unlisted Pages path.
-4. KindleCron fetches and draws the dashboard image every 5 minutes. The custom dashboard clock is disabled; only Kindle's native status bar remains visible. Dashboard mode keeps touch disabled, and a physical power-button event exits to Kindle Home and restores touch, screen saver, and Wi-Fi.
+1. The Windows **Codex Dashboard Usage Collector** reads Codex rate limits and account Credit every minute, then sends them to the private Apps Script bridge. It does not send prompts or conversation text.
+2. The local Windows relay fetches Apps Script every 60 seconds. Apps Script polls Pancake POS on each read and returns current Codex limits plus a sanitized snapshot of recent orders. Reads and writes require `?token=`. POS credentials stay in Apps Script Script Properties.
+3. The relay runs `render.py` and serves the fresh `1072×1448` Kindle dashboard image on the local network.
+4. KindleCron wakes and fetches the image every minute, then powers Wi-Fi off and returns to Kindle power management. Unchanged images are not redrawn. The custom dashboard clock is disabled; Kindle's native status bar remains visible. Dashboard mode keeps touch disabled, and a physical power-button event exits to Kindle Home and restores touch, screen saver, and Wi-Fi.
 
-The image is only the pixel frame used to update the e-ink panel. The information is refreshed by the automatic collector, workflow, and Kindle loop; this is not a one-time exported image.
+GitHub Actions publishes a backup image on its supported five-minute schedule; its schedule is not the one-minute Kindle update path. The local collector, relay, Windows PC, network, and Kindle must be running and reachable for the one-minute path.
 
 ## GitHub Pages
 
@@ -25,7 +25,7 @@ The public repository is `daotiennam/codex-kindle-dashboard`. Configure these re
 
 Never commit secrets. The dashboard contains personal tasks and calendar data, so treat the unlisted Pages path as private.
 
-GitHub Actions and the local image fetch both run every 5 minutes. Usage and task data only change after the collector, workflow, and Kindle fetch have completed. GitHub Actions supports a minimum five-minute interval and may delay scheduled runs.
+GitHub Actions can only refresh its hosted backup every 5 minutes. The Kindle's one-minute updates use the local relay directly and do not wait for the GitHub Actions workflow.
 
 ## Kindle startup
 
@@ -44,7 +44,7 @@ The shop ID and API key are already stored in the Apps Script project's server-s
 
 Never put the API key in GitHub Secrets, source code, the collector, or the Kindle. It remains in server-side Apps Script properties. As a security precaution, rotate the key in Pancake if it should no longer be trusted, then replace `POS_API_KEY` in Script Properties. The provided webhook URL is a webhook receiver, not the documented read API; a GET check returned 404, so this implementation uses Pancake's documented read endpoint. No order changes are sent to POS.
 
-The Apps Script edit has been deployed as a new version of the existing Web App, preserving its URL. GitHub Actions receives the POS snapshot on each five-minute run. The checked-in screenshot/demo data is fictitious; live POS data is fetched at run time.
+The Apps Script edit has been deployed as a new version of the existing Web App, preserving its URL. Both the local relay and GitHub Actions fetch the live POS snapshot when they render. The checked-in screenshot/demo data is fictitious.
 
 ## Apps Script
 

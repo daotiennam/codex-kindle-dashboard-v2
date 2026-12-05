@@ -8,7 +8,7 @@ LOG = APP / 'local-dashboard-relay.log'
 logging.basicConfig(filename=LOG, level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 REPO = Path(r'E:\Kindel Codex\codex-kindle-dashboard-v2')
 PIPELINE = Path(r'E:\Kindel Codex\codex-kindle-pipeline')
-sys.path.insert(0, str(REPO)); sys.path.insert(0, str(PIPELINE))
+sys.path.insert(0, str(PIPELINE)); sys.path.insert(0, str(REPO))
 from epd.bridge_credentials import read_bridge_credentials
 import render
 PATH = CONFIG['path']; WEBROOT = Path(CONFIG['webroot']) / PATH; OUTPUT = WEBROOT / 'dash.png'
