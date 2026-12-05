@@ -203,9 +203,9 @@ def _pos_time(value):
         return "—"
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        # Pancake's API examples use local timestamps without a timezone.
+        # Pancake order timestamps are UTC; some API responses omit the Z suffix.
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone(timedelta(hours=7)))
+            parsed = parsed.replace(tzinfo=timezone.utc)
     except (TypeError, ValueError):
         return "—"
     local = parsed.astimezone(timezone(timedelta(hours=7)))
