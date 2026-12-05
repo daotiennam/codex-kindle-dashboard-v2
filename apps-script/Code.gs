@@ -59,7 +59,7 @@ function getPosOrders_(props) {
   const cached = parseStored_(props.getProperty('POS_ORDERS_CACHE'));
   if (!apiKey) return Object.assign({}, cached, {error:'Thiếu POS_API_KEY trong Script Properties'});
 
-  const fields = ['id','status','status_name','total_price','money_to_collect','partner'];
+  const fields = ['id','status','status_name','inserted_at','partner'];
   const query = [
     'api_key=' + encodeURIComponent(apiKey),
     'page_size=20', 'page_number=1',
@@ -82,9 +82,7 @@ function getPosOrders_(props) {
         id:String(order.id == null ? '' : order.id),
         status:order.status,
         status_name:order.status_name || '',
-        total_price:Number(order.total_price || 0),
-        // The POS list's displayed payable/COD amount is money_to_collect.
-        amount_display:Number(order.money_to_collect != null ? order.money_to_collect : (order.total_price || 0)),
+        inserted_at:order.inserted_at || '',
         carrier:partner.partner_name || ''
       };
     });

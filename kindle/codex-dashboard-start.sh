@@ -17,7 +17,7 @@ if [ ! -s "$BASE/dash-autostart.env" ]; then
 fi
 
 mkdir -p "$KRON_DATA"
-chmod +x "$KRON" "$BASE/dash-loop.sh" "$BASE/dash-clock.sh" "$BASE/dash-autostart.sh" "$BASE/dash-button-watcher.sh" 2>/dev/null || true
+chmod +x "$KRON" "$BASE/dash-loop.sh" "$BASE/dash-autostart.sh" "$BASE/dash-button-watcher.sh" 2>/dev/null || true
 if [ -f "$JOB_SOURCE" ]; then
   cp "$JOB_SOURCE" /etc/upstart/codex-dashboard.conf 2>>"$LOG" || true
   initctl reload-configuration >> "$LOG" 2>&1 || true
@@ -25,17 +25,16 @@ fi
 initctl stop codex-dashboard >> "$LOG" 2>&1 || true
 "$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 5m" \
   /bin/sh "$BASE/dash-loop.sh" --once >> "$LOG" 2>&1 || exit 1
-"$KRON" -dir "$KRON_DATA" add -timeout 30s codex-clock "every 1m" \
-  /bin/sh "$BASE/dash-clock.sh" >> "$LOG" 2>&1 || exit 1
+"$KRON" -dir "$KRON_DATA" remove codex-clock >> "$LOG" 2>&1 || true
 "$KRON" -dir "$KRON_DATA" enable codex-dashboard >> "$LOG" 2>&1 || true
 rm -f "$BASE/dash-autostart.disabled" "$BASE/dash-loop.stop"
 lipc-set-prop com.lab126.deviced enable_touch 0 >/dev/null 2>&1 || true
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 || true
 
-# Start the Upstart daemon, then refresh immediately. The one-minute clock
-# keeps the screen active; the power-button exit restores Kindle mode.
+# Start the Upstart daemon, then refresh immediately. The power button
+# restores Kindle mode; the device's own status bar remains visible.
 if ! initctl start codex-dashboard >> "$LOG" 2>&1; then
   nohup "$KRON" -dir "$KRON_DATA" daemon >> "$LOG" 2>&1 &
 fi
 /bin/sh "$BASE/dash-loop.sh" --once >> "$BASE/codex-dashboard.log" 2>&1 &
-echo "[launcher] dashboard active; image interval=5m; clock interval=1m; touch disabled; screen saver prevented while plugged in" >> "$LOG"
+echo "[launcher] dashboard active; image interval=5m; custom clock hidden; touch disabled" >> "$LOG"

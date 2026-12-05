@@ -271,56 +271,45 @@ def render(data, output):
     # Reference layout: leave the first 64 px for Kindle's native status bar.
     left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    credit_x, credit_y, credit_w, credit_h = 820, 110, 236, 206
+    credit_x, credit_y, credit_w, credit_h = 880, 100, 180, 164
 
-    text(d, (left, 104), "HẠN MỨC (ĐEN: TUẦN - XÁM: PHIÊN)", 31, True)
-    # One outlined two-lane meter, matching the annotated reference.
-    frame_x, frame_y, frame_w, frame_h = left, 171, 767, 84
-    d.rectangle((frame_x*SCALE, frame_y*SCALE, (frame_x+frame_w)*SCALE,
-                 (frame_y+frame_h)*SCALE), outline=BLACK, width=3*SCALE)
-    lane_x, lane_w = frame_x+3, frame_w-6
-    # Usage percentages are encoded in the bar lengths: black = weekly, gray = 5-hour.
-    weekly_used = max(0, min(100, 100-week_left))
-    session_used = max(0, min(100, 100-five_left))
-    bar(d, lane_x, frame_y+26, lane_w, 27, weekly_used)
-    session_width = round(lane_w*session_used/100)
-    d.rectangle(((lane_x)*SCALE, (frame_y+54)*SCALE,
-                 (lane_x+lane_w)*SCALE, (frame_y+frame_h-3)*SCALE), fill=WHITE)
-    if session_width:
-        d.rectangle((lane_x*SCALE, (frame_y+54)*SCALE,
-                     (lane_x+session_width)*SCALE, (frame_y+frame_h-3)*SCALE), fill=190)
+    # Separate session/week meters, ordered as in the user's reference.
+    # Filled bars represent the remaining quota shown beside each heading.
+    session_x, session_w = 10, 398
+    week_x, week_w = 468, 396
+    text(d, (session_x+10, 99), "PHIÊN 5 GIỜ", 28, True)
+    text(d, (session_x+session_w, 99), f"CÒN {five_left}%", 25, True, DARK, anchor="rt")
+    bar(d, session_x, 154, session_w, 38, five_left)
+    text(d, (session_x, 215), f"Đặt lại: {five_reset}", 22, False, DARK)
 
-    # Show remaining quota beside each reset time; color matches its meter lane.
-    d.rectangle((left*SCALE, 279*SCALE, (left+108)*SCALE, 319*SCALE), fill=BLACK)
-    text(d, (left+54, 299), f"CÒN {week_left}%", 17, True, WHITE, anchor="mm")
-    text(d, (left+120, 279), week_reset, 22, False, DARK)
-    d.rectangle((457*SCALE, 279*SCALE, 565*SCALE, 319*SCALE), fill=190)
-    text(d, (511, 299), f"CÒN {five_left}%", 17, True, BLACK, anchor="mm")
-    text(d, (577, 279), five_reset, 22, False, DARK)
+    text(d, (week_x+4, 99), "TUẦN 7 NGÀY", 26, True)
+    text(d, (week_x+week_w, 99), f"CÒN {week_left}%", 24, True, DARK, anchor="rt")
+    bar(d, week_x, 154, week_w, 38, week_left)
+    text(d, (week_x, 215), f"Đặt lại: {week_reset}", 22, False, DARK)
 
     # Credit card uses the prominent type and top-right placement from the reference.
     d.rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
                  (credit_y+credit_h)*SCALE), outline=BLACK, width=3*SCALE)
-    text(d, (credit_x+credit_w/2, credit_y+31), "SỐ CREDIT", 31, True, anchor="mt")
+    text(d, (credit_x+credit_w/2, credit_y+28), "SỐ CREDIT", 24, True, anchor="mt")
     text(d, (credit_x+credit_w/2, credit_y+130), credit if credit is not None else "—",
-         87, True, anchor="mm")
+         72, True, anchor="mm")
 
-    # POS order table below the quota block. Hide creation time as requested.
+    # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
     total_orders = pos.get("total_entries", data.get("pos_order_count", len(orders)))
-    section_text(d, (left+2, 399), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
-    rule(d, (left+8, 457, right-8, 457), 110, 3)
-    header_y, header_h = 474, 61
+    section_text(d, (left+2, 292), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
+    rule(d, (left+8, 350, right-8, 350), 110, 3)
+    header_y, header_h = 366, 58
     # Give order IDs their own wide area so enlarged text never collides with
     # the carrier badge. Keep the amount and status columns readable as well.
     x1, x2, x3 = 500, 508, 770
     d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)
     text(d, (42, header_y+17), "ID", 18, True)
     text(d, (438, header_y+17), "VC", 18, True, anchor="mt")
-    text(d, ((x2+x3)/2, header_y+17), "Tổng tiền", 24, True, anchor="mt")
+    text(d, ((x2+x3)/2, header_y+17), "Thời gian tạo", 24, True, anchor="mt")
     text(d, (1046, header_y+17), "Trạng thái", 24, True, anchor="rt")
 
-    row_y, row_h = 550, 64
+    row_y, row_h = 436, 64
     max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     if not orders:
         err = pos.get("error") or data.get("pos_error")
@@ -340,7 +329,7 @@ def render(data, output):
         d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+45)*SCALE),
                             radius=7*SCALE, fill=badge_fill)
         text(d, (bx+badge_width/2, by+22), carrier, 21, True, WHITE, anchor="mm")
-        text(d, ((x2+x3)/2, y+15), _money_vnd(order.get("amount_display", order.get("total_price"))), 22, True, BLACK, anchor="mt")
+        text(d, ((x2+x3)/2, y+15), _pos_time(order.get("inserted_at")), 22, False, BLACK, anchor="mt")
         status = text_fit(d, _status(order), 220, 21, True)
         sw = min(240, max(108, int(d.textlength(status, font=font(21, True))/SCALE)+30))
         sx = 1058-sw-4

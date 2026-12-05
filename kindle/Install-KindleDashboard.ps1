@@ -14,7 +14,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $deviceRoot 'documents') -PathType C
   throw "Drive $deviceRoot does not look like the Kindle USB storage."
 }
 
-foreach ($name in @('dash-loop.sh', 'dash-clock.sh', 'dash-autostart.sh', 'dash-button-watcher.sh', 'kindle-dashboard.conf', 'codex-dashboard-start.sh')) {
+foreach ($name in @('dash-loop.sh', 'dash-autostart.sh', 'dash-button-watcher.sh', 'kindle-dashboard.conf', 'codex-dashboard-start.sh')) {
   Copy-Item -LiteralPath (Join-Path $sourceRoot $name) -Destination $deviceRoot -Force
 }
 $privateConfig = Join-Path $sourceRoot 'dash-autostart.env'

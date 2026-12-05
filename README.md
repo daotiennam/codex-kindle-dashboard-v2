@@ -11,7 +11,7 @@ Data flow:
 1. The Windows **Codex Dashboard Usage Collector** reads Codex rate limits and the signed-in account credit balance, then sends them to the private Apps Script bridge every 5 minutes. It does not send prompts or conversation text.
 2. Apps Script keeps the raw usage response and returns current Codex limits plus a sanitized snapshot of recent POS orders. Reads and writes require `?token=`. POS credentials stay in Apps Script Script Properties.
 3. GitHub Actions runs `render.py` to fetch the latest bridge JSON and render a `1072×1448` Kindle dashboard with Codex quota, account credit, and the POS order table, then deploys it to the unlisted Pages path.
-4. KindleCron fetches and draws the dashboard image every 5 minutes. A separate local `kindle/dash-clock.sh` job draws the current device time in the blank strip below the native status bar every minute; it does not need Wi-Fi. Dashboard mode keeps the screen awake and touch disabled. Because the clock job is due every minute, KindleCron's documented keep-awake behavior prevents deep suspend while this mode runs. This is intended for a Kindle kept on its charger. A 15% battery warning is drawn on the dashboard, and a physical power-button event exits to Kindle Home and restores touch, screen saver, and Wi-Fi.
+4. KindleCron fetches and draws the dashboard image every 5 minutes. The custom dashboard clock is disabled; only Kindle's native status bar remains visible. Dashboard mode keeps touch disabled, and a physical power-button event exits to Kindle Home and restores touch, screen saver, and Wi-Fi.
 
 The image is only the pixel frame used to update the e-ink panel. The information is refreshed by the automatic collector, workflow, and Kindle loop; this is not a one-time exported image.
 
@@ -25,17 +25,17 @@ The public repository is `daotiennam/codex-kindle-dashboard`. Configure these re
 
 Never commit secrets. The dashboard contains personal tasks and calendar data, so treat the unlisted Pages path as private.
 
-GitHub Actions and the local image fetch both run every 5 minutes. The local clock advances every minute, but usage and task data only change after the collector, workflow, and Kindle fetch have completed. GitHub Actions supports a minimum five-minute interval and may delay scheduled runs.
+GitHub Actions and the local image fetch both run every 5 minutes. Usage and task data only change after the collector, workflow, and Kindle fetch have completed. GitHub Actions supports a minimum five-minute interval and may delay scheduled runs.
 
 ## Kindle startup
 
 The device needs the jailbreak and Jobman/scriptlet support. On current jailbroken firmware, launch homebrew from a `.sh` file in `documents`; KUAL is an older launcher path and is not required. Over USB, run `kindle/Install-KindleDashboard.ps1 -DriveLetter <Kindle drive letter>` from PowerShell. The installer preserves the private `/mnt/us/dash-autostart.env`, stages KindleCron and the dashboard scripts, clears stale dashboard cache/state, and creates **Codex Dashboard** in the Library. Open that item once to enable the scheduler and start an immediate refresh. The foreground launcher stays open while dashboard mode is active; a physical power-button event restores touch and Kindle Home. Status is recorded in `/mnt/us/codex-dashboard.log` and `/mnt/us/dash-autostart.log`.
 
-KindleCron uses the Kindle `readyToSuspend` window to set the RTC wake alarm when dashboard mode is off. In minute-clock mode, it keeps the device awake so the time can redraw each minute. A single physical power-button event exits dashboard mode. This power-state and framebuffer behavior needs a live check on this specific Kindle firmware; the upstream scheduler is tested on Paperwhite 4 firmware 5.17.1.0.3, while this device reports 5.18.1.1.1. The included KindleCron v0.2.0 binary is ARM32 and its upstream AGPL license and README are under `kindle/kron/`.
+KindleCron uses the Kindle `readyToSuspend` window to set the RTC wake alarm when dashboard mode is off. A single physical power-button event exits dashboard mode. This power-state and framebuffer behavior needs a live check on this specific Kindle firmware; the upstream scheduler is tested on Paperwhite 4 firmware 5.17.1.0.3, while this device reports 5.18.1.1.1. The included KindleCron v0.2.0 binary is ARM32 and its upstream AGPL license and README are under `kindle/kron/`.
 
 ## Pancake POS connection
 
-The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders and returns only order ID, status, POS payable amount (`money_to_collect`, with `total_price` as a fallback), and carrier. Creation time is used only to sort the newest orders and is hidden from the Kindle table. It excludes customer names, phone numbers, addresses, notes, and the API key. The default shop ID is `1290034790`.
+The dashboard reads orders using Pancake's read-only `GET /shops/{SHOP_ID}/orders` Open API. Apps Script polls the newest 20 orders and returns only order ID, status, creation time, and carrier. The Kindle table shows creation time instead of total amount. It excludes customer names, phone numbers, addresses, notes, order amounts, and the API key. The default shop ID is `1290034790`.
 
 The shop ID and API key are already stored in the Apps Script project's server-side **Script properties**:
 
