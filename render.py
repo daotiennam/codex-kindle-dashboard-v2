@@ -268,80 +268,88 @@ def render(data, output):
     five_reset = usage.get("session_5h_reset", "—")
     week_reset = usage.get("seven_day_reset", "—")
 
-    # Reserve the first 64 px for the Kindle's own time, Wi-Fi, and battery bar.
-    left, right = 24, WIDTH - 24
+    # Reference layout: leave the first 64 px for Kindle's native status bar.
+    left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    # Leave enough room for the requested larger account balance text.
-    credit_w = 220
-    credit_x = WIDTH - 8 - credit_w
+    credit_x, credit_y, credit_w, credit_h = 820, 110, 236, 206
 
-    # Quotas follow the supplied two-row composition; remaining means quota left.
-    text(d, (left, 76), "PHIÊN 5 GIỜ", 37, True)
-    text(d, (right-180, 76), f"CÒN {five_left}%", 37, True, DARK, anchor="ra")
-    bar(d, left, 126, right - left, 26, five_left)
-    text(d, (left, 186), f"Đặt lại: {five_reset}", 27, False, DARK)
+    text(d, (left, 104), "HẠN MỨC (ĐEN: TUẦN - XÁM: PHIÊN)", 31, True)
+    # One outlined two-lane meter, matching the annotated reference.
+    frame_x, frame_y, frame_w, frame_h = left, 171, 767, 84
+    d.rectangle((frame_x*SCALE, frame_y*SCALE, (frame_x+frame_w)*SCALE,
+                 (frame_y+frame_h)*SCALE), outline=BLACK, width=3*SCALE)
+    lane_x, lane_w = frame_x+3, frame_w-6
+    # Usage percentages are encoded in the bar lengths: black = weekly, gray = 5-hour.
+    weekly_used = max(0, min(100, 100-week_left))
+    session_used = max(0, min(100, 100-five_left))
+    bar(d, lane_x, frame_y+26, lane_w, 27, weekly_used)
+    session_width = round(lane_w*session_used/100)
+    d.rectangle(((lane_x)*SCALE, (frame_y+54)*SCALE,
+                 (lane_x+lane_w)*SCALE, (frame_y+frame_h-3)*SCALE), fill=WHITE)
+    if session_width:
+        d.rectangle((lane_x*SCALE, (frame_y+54)*SCALE,
+                     (lane_x+session_width)*SCALE, (frame_y+frame_h-3)*SCALE), fill=190)
 
-    text(d, (left, 246), "TUẦN 7 NGÀY", 37, True)
-    text(d, (credit_x - 24, 246), f"CÒN {week_left}%", 37, True, DARK, anchor="ra")
-    bar(d, left, 296, credit_x - left - 8, 26, week_left)
-    text(d, (left, 356), f"Đặt lại: {week_reset}", 27, False, DARK)
+    # Reset keys sit directly below the meter: gray is session, black is week.
+    d.rectangle((left*SCALE, 279*SCALE, (left+80)*SCALE, 319*SCALE), fill=190)
+    text(d, (left+91, 279), f": {week_reset}", 26, False, DARK)
+    d.rectangle((457*SCALE, 279*SCALE, 538*SCALE, 319*SCALE), fill=BLACK)
+    text(d, (549, 279), f": {five_reset}", 26, False, DARK)
 
-    # Keep the requested account-credit slot, but do not invent a balance if
-    # the connected Codex account does not provide one in its usage response.
-    rule(d, (credit_x, 222, WIDTH-8, 222), BLACK, 1)
-    rule(d, (WIDTH-8, 222, WIDTH-8, 336), BLACK, 1)
-    rule(d, (credit_x, 336, WIDTH-8, 336), BLACK, 1)
-    rule(d, (credit_x, 222, credit_x, 336), BLACK, 1)
-    text(d, (credit_x + credit_w/2, 258), "SỐ DƯ TÀI KHOẢN", 11, True, anchor="mt")
-    text(d, (credit_x + credit_w/2, 306), f"{credit} credit" if credit is not None else "— credit",
-         38, True, anchor="mm")
+    # Credit card uses the prominent type and top-right placement from the reference.
+    d.rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
+                 (credit_y+credit_h)*SCALE), outline=BLACK, width=3*SCALE)
+    text(d, (credit_x+credit_w/2, credit_y+31), "SỐ CREDIT", 31, True, anchor="mt")
+    text(d, (credit_x+credit_w/2, credit_y+130), credit if credit is not None else "—",
+         87, True, anchor="mm")
 
-    rule(d, (0, 398, WIDTH, 398), LIGHT, 2)
-
-    # POS orders table replaces tasks in this dedicated POS dashboard view.
+    # POS order table below the quota block, in the same compact five-column grid.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
     total_orders = pos.get("total_entries", data.get("pos_order_count", len(orders)))
-    section_text(d, (left+4, 438), f"ĐƠN HÀNG TRÊN POS {total_orders}", 34, True)
-    rule(d, (left+4, 486, right-4, 486), BLACK, 2)
-    header_y = 502
-    header_h = 40
-    d.rectangle((left*SCALE, header_y*SCALE, right*SCALE, (header_y+header_h)*SCALE), fill=PALE)
-    text(d, (left+18, header_y+7), "MÃ ĐƠN", 18, True)
-    text(d, (left+360, header_y+7), "VẬN CHUYỂN", 18, True, anchor="mt")
-    text(d, (left+560, header_y+7), "THỜI GIAN", 18, True, anchor="mt")
-    text(d, (left+796, header_y+7), "TỔNG TIỀN", 18, True, anchor="rt")
-    text(d, (right-14, header_y+7), "TRẠNG THÁI", 18, True, anchor="rt")
-    row_y = header_y + header_h + 4
-    row_h = 55
-    max_rows = max(0, (HEIGHT - row_y - 20) // row_h)
+    section_text(d, (left+2, 399), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
+    rule(d, (left+8, 457, right-8, 457), 110, 3)
+    header_y, header_h = 474, 61
+    x1, x2, x3, x4 = 430, 438, 644, 850
+    d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)
+    text(d, (42, header_y+17), "ID", 18, True)
+    text(d, (344, header_y+17), "VC", 18, True, anchor="mt")
+    text(d, ((x2+x3)/2, header_y+17), "Thời gian tạo", 17, False, anchor="mt")
+    rule(d, (x3, header_y+3, x3, header_y+header_h-2), 190, 1)
+    text(d, ((x3+x4)/2, header_y+17), "Tổng tiền", 17, False, anchor="mt")
+    text(d, (1046, header_y+17), "Trạng thái", 17, False, anchor="rt")
+
+    row_y, row_h = 550, 49
+    max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     if not orders:
         err = pos.get("error") or data.get("pos_error")
         label = "Lỗi đồng bộ POS — kiểm tra Apps Script" if err else "Chưa có đơn hàng POS."
-        section_text(d, (left+10, row_y+16), label, 25, False, MID)
+        section_text(d, (left+12, row_y+14), label, 24, False, MID)
     for index, order in enumerate(orders[:max_rows]):
         y = row_y + index*row_h
-        if index % 2 == 0:
-            d.rectangle((left*SCALE, y*SCALE, right*SCALE, (y+row_h-2)*SCALE), fill=248)
-        order_id = text_fit(d, order.get("id", "—"), 300, 21, False)
-        section_text(d, (left+18, y+12), order_id, 21)
+        row_fill = 248 if index % 2 == 0 else WHITE
+        d.rectangle((14*SCALE, y*SCALE, x1*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
+        d.rectangle((x2*SCALE, y*SCALE, 1058*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
+        order_id = text_fit(d, order.get("id", "—"), 265, 18, False)
+        text(d, (42, y+10), order_id, 18, False, 48)
         carrier = _carrier(order)
-        badge_fill = 150 if carrier in {"GHN", "GHTK"} else 48
-        badge_width = max(54, min(94, int(d.textlength(carrier, font=font(17, True))/SCALE)+22))
-        bx, by = left+312, y+10
-        d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+34)*SCALE),
-                            radius=7*SCALE, fill=badge_fill)
-        text(d, (bx+badge_width/2, by+17), carrier, 16, True, WHITE, anchor="mm")
-        text(d, (left+560, y+13), _pos_time(order.get("inserted_at")), 19, False, BLACK, anchor="mt")
-        text(d, (left+796, y+13), _money_vnd(order.get("total_price")), 19, False, BLACK, anchor="rt")
-        status = text_fit(d, _status(order), 205, 18, True)
-        sw = min(210, max(100, int(d.textlength(status, font=font(18, True))/SCALE)+28))
-        sx = right-4-sw
+        badge_fill = 128 if carrier in {"GHN", "GHTK"} else 48
+        badge_width = max(52, min(90, int(d.textlength(carrier, font=font(16, True))/SCALE)+20))
+        bx, by = 296, y+8
+        d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+35)*SCALE),
+                            radius=6*SCALE, fill=badge_fill)
+        text(d, (bx+badge_width/2, by+17), carrier, 15, True, WHITE, anchor="mm")
+        text(d, ((x2+x3)/2, y+11), _pos_time(order.get("inserted_at")), 16, False, BLACK, anchor="mt")
+        text(d, (x4-14, y+11), _money_vnd(order.get("total_price")), 16, False, BLACK, anchor="rt")
+        status = text_fit(d, _status(order), 170, 15, True)
+        sw = min(186, max(86, int(d.textlength(status, font=font(15, True))/SCALE)+24))
+        sx = 1058-sw-4
         st = status.lower()
-        status_fill = 48 if "xác nhận" in st or "đã nhận" in st else 150 if "gửi hàng" in st or "đóng hàng" in st else 180 if "mới" in st or "chờ" in st else 82 if "hủy" in st or "xóa" in st else 110
-        d.rounded_rectangle((sx*SCALE, (y+9)*SCALE, (sx+sw)*SCALE, (y+43)*SCALE),
-                            radius=7*SCALE, fill=status_fill)
-        text(d, (sx+sw/2, y+26), status, 16, True, WHITE, anchor="mm")
-        rule(d, (left+8, y+row_h-2, right-4, y+row_h-2), LIGHT, 1)
+        status_fill = 48 if "xác nhận" in st or "đã nhận" in st else 128 if "gửi hàng" in st or "đóng hàng" in st else 178 if "mới" in st or "chờ" in st else 82 if "hủy" in st or "xóa" in st else 110
+        d.rounded_rectangle((sx*SCALE, (y+7)*SCALE, (sx+sw)*SCALE, (y+42)*SCALE),
+                            radius=6*SCALE, fill=status_fill)
+        text(d, (sx+sw/2, y+24), status, 14, True, WHITE, anchor="mm")
+        rule(d, (14, y+row_h-2, x1, y+row_h-2), 225, 1)
+        rule(d, (x2, y+row_h-2, 1058, y+row_h-2), 225, 1)
 
     # Calendar sections are intentionally omitted from this Kindle dashboard.
 

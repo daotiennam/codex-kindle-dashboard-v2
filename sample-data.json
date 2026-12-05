@@ -11,30 +11,147 @@
     "seven_day_percent": 73,
     "seven_day_reset": "10/12 · 15:40"
   },
-  "codex": {"credits": {"balance": 42}},
+  "codex": {
+    "credits": {
+      "balance": 86
+    }
+  },
   "calendar": {
     "today": [],
     "tomorrow": []
   },
   "pos": {
-    "total_entries": 15,
+    "total_entries": 776,
     "updated_at": "2026-12-05T10:30:00+07:00",
     "orders": [
-      {"id":"DEMO-001","inserted_at":"2026-12-05T10:31:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":162000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-002","inserted_at":"2026-12-05T10:22:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":225000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-003","inserted_at":"2026-12-05T08:55:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":170000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-004","inserted_at":"2026-12-04T22:37:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":170000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-005","inserted_at":"2026-12-04T22:30:00+07:00","status":6,"status_name":"Đã hủy","total_price":240000,"carrier":""},
-      {"id":"DEMO-006","inserted_at":"2026-12-04T21:50:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":160000,"carrier":"GHN"},
-      {"id":"DEMO-007","inserted_at":"2026-12-04T17:20:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":170000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-008","inserted_at":"2026-12-04T16:46:00+07:00","status":1,"status_name":"Đã xác nhận","total_price":170000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-009","inserted_at":"2026-12-04T14:07:00+07:00","status":0,"status_name":"Mới","total_price":220000,"carrier":""},
-      {"id":"DEMO-010","inserted_at":"2026-12-04T13:23:00+07:00","status":2,"status_name":"Đã gửi hàng","total_price":165000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-011","inserted_at":"2026-12-04T11:17:00+07:00","status":2,"status_name":"Đã gửi hàng","total_price":160000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-012","inserted_at":"2026-12-03T06:27:00+07:00","status":6,"status_name":"Đã hủy","total_price":200000,"carrier":""},
-      {"id":"DEMO-013","inserted_at":"2026-12-03T18:44:00+07:00","status":2,"status_name":"Đã gửi hàng","total_price":155000,"carrier":"Shopee Xpress"},
-      {"id":"DEMO-014","inserted_at":"2026-12-03T17:56:00+07:00","status":2,"status_name":"Đã gửi hàng","total_price":168000,"carrier":"GHN"},
-      {"id":"DEMO-015","inserted_at":"2026-12-03T17:50:00+07:00","status":6,"status_name":"Đã hủy","total_price":240000,"carrier":"GHN"}
+      {
+        "id": "DEMO-001",
+        "inserted_at": "2026-12-05T10:31:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 162000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-002",
+        "inserted_at": "2026-12-05T10:22:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 225000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-003",
+        "inserted_at": "2026-12-05T08:55:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 170000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-004",
+        "inserted_at": "2026-12-04T22:37:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 170000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-005",
+        "inserted_at": "2026-12-04T22:30:00+07:00",
+        "status": 6,
+        "status_name": "Đã hủy",
+        "total_price": 240000,
+        "carrier": ""
+      },
+      {
+        "id": "DEMO-006",
+        "inserted_at": "2026-12-04T21:50:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 160000,
+        "carrier": "GHN"
+      },
+      {
+        "id": "DEMO-007",
+        "inserted_at": "2026-12-04T17:20:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 170000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-008",
+        "inserted_at": "2026-12-04T16:46:00+07:00",
+        "status": 1,
+        "status_name": "Đã xác nhận",
+        "total_price": 170000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-009",
+        "inserted_at": "2026-12-04T14:07:00+07:00",
+        "status": 0,
+        "status_name": "Mới",
+        "total_price": 220000,
+        "carrier": ""
+      },
+      {
+        "id": "DEMO-010",
+        "inserted_at": "2026-12-04T13:23:00+07:00",
+        "status": 2,
+        "status_name": "Đã gửi hàng",
+        "total_price": 165000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-011",
+        "inserted_at": "2026-12-04T11:17:00+07:00",
+        "status": 2,
+        "status_name": "Đã gửi hàng",
+        "total_price": 160000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-012",
+        "inserted_at": "2026-12-03T06:27:00+07:00",
+        "status": 6,
+        "status_name": "Đã hủy",
+        "total_price": 200000,
+        "carrier": ""
+      },
+      {
+        "id": "DEMO-013",
+        "inserted_at": "2026-12-03T18:44:00+07:00",
+        "status": 2,
+        "status_name": "Đã gửi hàng",
+        "total_price": 155000,
+        "carrier": "Shopee Xpress"
+      },
+      {
+        "id": "DEMO-014",
+        "inserted_at": "2026-12-03T17:56:00+07:00",
+        "status": 2,
+        "status_name": "Đã gửi hàng",
+        "total_price": 168000,
+        "carrier": "GHN"
+      },
+      {
+        "id": "DEMO-015",
+        "inserted_at": "2026-12-03T17:50:00+07:00",
+        "status": 6,
+        "status_name": "Đã hủy",
+        "total_price": 240000,
+        "carrier": "GHN"
+      },
+      {
+        "id": "DEMO-016",
+        "inserted_at": "2026-12-03T17:30:00+07:00",
+        "status": 2,
+        "status_name": "Đã gửi hàng",
+        "total_price": 245000,
+        "carrier": "Shopee Xpress"
+      }
     ]
   }
 }
