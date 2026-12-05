@@ -28,6 +28,10 @@ fi
 
 export PC
 mkdir -p "$KRON_DATA"
+"$KRON" -dir "$KRON_DATA" add -timeout 4m codex-dashboard "every 5m" \
+  /bin/sh "$BASE/dash-loop.sh" --once >> "$LOG" 2>&1 || exit 2
+"$KRON" -dir "$KRON_DATA" add -timeout 30s codex-clock "every 1m" \
+  /bin/sh "$BASE/dash-clock.sh" >> "$LOG" 2>&1 || exit 2
 rm -f "$BASE/dash-loop.stop" "$BASE/dash-exit-requested"
 lipc-set-prop com.lab126.deviced enable_touch 0 >/dev/null 2>&1 || true
 # The one-minute local clock job keeps dashboard mode visible between image
