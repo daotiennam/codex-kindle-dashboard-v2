@@ -311,10 +311,12 @@ def render(data, output):
     section_text(d, (left+2, 399), f"ĐƠN HÀNG TRÊN POS {total_orders}", 39, True)
     rule(d, (left+8, 457, right-8, 457), 110, 3)
     header_y, header_h = 474, 61
-    x1, x2, x3 = 430, 438, 742
+    # Give order IDs their own wide area so enlarged text never collides with
+    # the carrier badge. Keep the amount and status columns readable as well.
+    x1, x2, x3 = 500, 508, 770
     d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)
     text(d, (42, header_y+17), "ID", 18, True)
-    text(d, (344, header_y+17), "VC", 18, True, anchor="mt")
+    text(d, (438, header_y+17), "VC", 18, True, anchor="mt")
     text(d, ((x2+x3)/2, header_y+17), "Tổng tiền", 24, True, anchor="mt")
     text(d, (1046, header_y+17), "Trạng thái", 24, True, anchor="rt")
 
@@ -329,12 +331,12 @@ def render(data, output):
         row_fill = 248 if index % 2 == 0 else WHITE
         d.rectangle((14*SCALE, y*SCALE, x1*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
         d.rectangle((x2*SCALE, y*SCALE, 1058*SCALE, (y+row_h-2)*SCALE), fill=row_fill)
-        order_id = text_fit(d, order.get("id", "—"), 265, 25, False)
+        order_id = text_fit(d, order.get("id", "—"), 320, 25, False)
         text(d, (42, y+14), order_id, 25, False, 48)
         carrier = _carrier(order)
         badge_fill = 128 if carrier in {"GHN", "GHTK"} else 48
         badge_width = max(72, min(112, int(d.textlength(carrier, font=font(22, True))/SCALE)+28))
-        bx, by = 296, y+12
+        bx, by = 382, y+12
         d.rounded_rectangle((bx*SCALE, by*SCALE, (bx+badge_width)*SCALE, (by+45)*SCALE),
                             radius=7*SCALE, fill=badge_fill)
         text(d, (bx+badge_width/2, by+22), carrier, 21, True, WHITE, anchor="mm")
