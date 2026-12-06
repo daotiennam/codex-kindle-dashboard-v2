@@ -18,6 +18,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+CLAUDE_POLL_SECONDS = 600  # The OAuth usage endpoint is undocumented and rate-limits frequent polling.
+
 EXPECTED_WINDOWS = ("5h", "7d")
 GAS_URL = os.environ["GAS_WEBAPP_URL"]
 INGEST_TOKEN = os.environ["GAS_INGEST_TOKEN"]
@@ -314,16 +317,103 @@ def collect_live_usage(timeout: float = 12.0) -> dict | None:
 
 
 def post_usage(codex: dict) -> None:
-    body = json.dumps({"codex": codex}, separators=(",", ":")).encode("utf-8")
+    post_updates({"codex": codex})
+
+
+def claude_cache_path() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CodexKindle"
+    base.mkdir(parents=True, exist_ok=True)
+    return base / "claude-usage-cache.json"
+
+
+def load_claude_cache() -> dict:
+    try:
+        cached = json.loads(claude_cache_path().read_text(encoding="utf-8"))
+        return cached if isinstance(cached, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_claude_cache(cache: dict) -> None:
+    path = claude_cache_path()
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(cache, separators=(",", ":")), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def collect_claude_usage() -> dict | None:
+    """Read the Claude Code OAuth usage snapshot without logging or transmitting tokens."""
+    cache = load_claude_cache()
+    now = datetime.now(timezone.utc).timestamp()
+    credentials_path = Path(os.environ.get("CLAUDE_CREDENTIALS_FILE", str(Path.home() / ".claude" / ".credentials.json")))
+    try:
+        credentials = json.loads(credentials_path.read_text(encoding="utf-8"))
+        oauth = credentials.get("claudeAiOauth", {})
+        access_token = oauth.get("accessToken")
+        expires_at = float(oauth.get("expiresAt", 0)) / 1000
+    except (OSError, json.JSONDecodeError, AttributeError, TypeError, ValueError):
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+    if not isinstance(access_token, str) or not access_token or (expires_at and expires_at <= now):
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+
+    last_poll = float(cache.get("last_poll", 0) or 0)
+    retry_after = float(cache.get("retry_after_until", 0) or 0)
+    if now < max(last_poll + CLAUDE_POLL_SECONDS, retry_after):
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+
+    request = urllib.request.Request(CLAUDE_USAGE_URL, headers={
+        "Authorization": "Bearer " + access_token,
+        "anthropic-beta": "oauth-2025-04-20",
+        "User-Agent": "Claude-Code/2.1.316",
+        "Accept": "application/json",
+    })
+    cache["last_poll"] = now
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Honor the endpoint's backoff instruction, especially for HTTP 429.
+        try:
+            wait = max(60, int(exc.headers.get("Retry-After", "600")))
+        except (TypeError, ValueError):
+            wait = 600
+        cache["retry_after_until"] = now + wait
+        save_claude_cache(cache)
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+    except (OSError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        save_claude_cache(cache)
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+
+    windows = []
+    for key, name in (("five_hour", "5h"), ("seven_day", "7d")):
+        raw = payload.get(key) if isinstance(payload, dict) else None
+        if not isinstance(raw, dict) or not isinstance(raw.get("utilization"), (int, float)):
+            continue
+        window = {"name": name, "pct": max(0, min(100, float(raw["utilization"]))) }
+        if raw.get("resets_at"):
+            window["resets_at"] = raw["resets_at"]
+        windows.append(window)
+    if not windows:
+        save_claude_cache(cache)
+        return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
+    usage = {"tool": "claude", "label": "Claude", "windows": windows, "confidence": "live", "source": "oauth-usage"}
+    cache["usage"] = usage
+    cache["retry_after_until"] = 0
+    save_claude_cache(cache)
+    return usage
+
+
+def post_updates(updates: dict) -> None:
+    body = json.dumps(updates, separators=(",", ":")).encode("utf-8")
     url = GAS_URL + "?" + urllib.parse.urlencode({"token": INGEST_TOKEN})
     request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=30) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not result.get("ok"):
-        raise RuntimeError("Apps Script rejected the Codex usage update")
-    source = "live app-server" if codex.get("source") == "app-server" else "local rollout events"
-    print(f"Codex usage posted from {source}:", result.get("savedAt", "ok"))
-    credits = codex.get("credits", {})
+        raise RuntimeError("Apps Script rejected the usage update")
+    print("Usage snapshots posted:", ", ".join(sorted(updates)))
+    codex = updates.get("codex", {})
+    credits = codex.get("credits", {}) if isinstance(codex, dict) else {}
     if isinstance(credits, dict) and credits.get("balance") is not None:
         try:
             print(f"Codex account credit balance synchronized: {int(float(credits['balance']) + 0.5)} credit")
@@ -332,6 +422,13 @@ def post_usage(codex: dict) -> None:
 
 
 def main() -> None:
+    updates = {}
+    try:
+        claude = collect_claude_usage()
+        if claude:
+            updates["claude"] = claude
+    except (OSError, RuntimeError, TimeoutError, ValueError, urllib.error.URLError) as exc:
+        print("Claude usage read unavailable (" + type(exc).__name__ + ")", file=sys.stderr)
     try:
         codex = collect_live_usage()
     except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
@@ -341,10 +438,12 @@ def main() -> None:
               type(exc).__name__ + ")", file=sys.stderr)
         codex = None
     codex = codex or collect_codex_usage()
-    if codex is None:
-        print("No live limits or Codex token_count events found; retaining the last bridge snapshot")
+    if codex is not None:
+        updates["codex"] = codex
+    if not updates:
+        print("No new Claude or Codex usage snapshot; retaining the last bridge values")
         return
-    post_usage(codex)
+    post_updates(updates)
 
 
 if __name__ == "__main__":

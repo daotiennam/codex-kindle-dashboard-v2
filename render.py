@@ -126,17 +126,23 @@ def _window(codex, names):
     return {}
 
 
-def normalize_usage(data):
+def normalize_usage(data, provider="codex"):
     usage = data.get("usage", {})
-    if "weekly_percent" in usage:
-        return dict(usage)
-    codex = data.get("codex") or data.get("codex_usage") or data.get("codexUsage") or {}
-    if not isinstance(codex, dict):
-        return {}
-    five = _window(codex, {"5h", "five_hour"})
-    seven = _window(codex, {"7d", "seven_day"})
-    weekly_pct = float(seven.get("pct", seven.get("percent", 0)) or 0)
-    five_pct = float(five.get("pct", five.get("percent", 0)) or 0)
+    provider_data = data.get(provider) or {}
+    if provider == "codex" and not provider_data:
+        provider_data = data.get("codex_usage") or data.get("codexUsage") or {}
+    if not isinstance(provider_data, dict):
+        provider_data = {}
+    five = _window(provider_data, {"5h", "five_hour"})
+    seven = _window(provider_data, {"7d", "seven_day"})
+    weekly_raw = seven.get("pct", seven.get("percent"))
+    five_raw = five.get("pct", five.get("percent"))
+    # Older snapshots only stored Codex values at the root-level usage key.
+    if provider == "codex" and not five and not seven and "weekly_percent" in usage:
+        weekly_raw = usage.get("weekly_percent")
+        five_raw = usage.get("session_5h_percent")
+    weekly_pct = float(weekly_raw) if weekly_raw is not None else None
+    five_pct = float(five_raw) if five_raw is not None else None
     # Vietnam has used UTC+07:00 without daylight-saving transitions.
     # A fixed offset also keeps rendering self-contained on Windows, where
     # `zoneinfo` needs an extra tzdata package.
@@ -147,10 +153,10 @@ def normalize_usage(data):
         return reset.astimezone(tz).strftime("%d/%m · %H:%M") if reset else "—"
 
     result = {
-        "weekly_percent": round(weekly_pct),
-        "session_5h_percent": round(five_pct),
+        "weekly_percent": round(weekly_pct) if weekly_pct is not None else None,
+        "session_5h_percent": round(five_pct) if five_pct is not None else None,
         "session_5h_reset": formatted_reset(five),
-        "seven_day_percent": round(weekly_pct),
+        "seven_day_percent": round(weekly_pct) if weekly_pct is not None else None,
         "seven_day_reset": formatted_reset(seven),
         "session_5h_reset_at": five.get("resets_at"),
         "seven_day_reset_at": seven.get("resets_at"),
@@ -285,29 +291,38 @@ def render(data, output):
     usage = normalize_usage(data)
     orders = data.get("pos", {}).get("orders", data.get("pos_orders", []))
     orders = orders if isinstance(orders, list) else []
-    five_left = _remaining(usage.get("session_5h_percent", 0))
-    week_left = _remaining(usage.get("seven_day_percent", usage.get("weekly_percent", 0)))
-    five_reset = usage.get("session_5h_reset", "—")
-    week_reset = usage.get("seven_day_reset", "—")
+    provider_usage = {
+        "CLAUDE": normalize_usage(data, "claude"),
+        "CODEX": normalize_usage(data, "codex"),
+    }
 
     # Reference layout: leave the first 64 px for Kindle's native status bar.
     left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    credit_x, credit_y, credit_w, credit_h = 880, 100, 180, 220
+    credit_x, credit_y, credit_w, credit_h = 880, 102, 180, 218
 
-    # Separate session/week meters, ordered as in the user's reference.
-    # Filled bars represent the remaining quota shown beside each heading.
-    session_x, session_w = 10, 398
-    week_x, week_w = 468, 396
-    text(d, (session_x+10, 99), "5 GIỜ", 28, True)
-    text(d, (session_x+session_w, 99), f"CÒN {five_left}%", 25, True, DARK, anchor="rt")
-    bar(d, session_x, 154, session_w, 38, five_left)
-    text(d, (session_x, 215), f"Đặt lại: {five_reset}", 29, False, DARK)
-
-    text(d, (week_x+4, 99), "7 NGÀY", 28, True)
-    text(d, (week_x+week_w, 99), f"CÒN {week_left}%", 25, True, DARK, anchor="rt")
-    bar(d, week_x, 154, week_w, 38, week_left)
-    text(d, (week_x, 215), f"Đặt lại: {week_reset}", 29, False, DARK)
+    # Claude is intentionally first; Codex follows in the second row.
+    # Each provider row pairs its 5-hour and 7-day remaining limits.
+    meter_xs, meter_w = 182, 330
+    for row, provider in enumerate(("CLAUDE", "CODEX")):
+        info = provider_usage[provider]
+        y = 78 + row*142
+        if row:
+            rule(d, (10, y-12, 868, y-12), 210, 1)
+        text(d, (12, y+5), provider, 23, True)
+        for col, (key, label, reset_key) in enumerate((
+            ("session_5h_percent", "5 GIỜ", "session_5h_reset"),
+            ("seven_day_percent", "7 NGÀY", "seven_day_reset"),
+        )):
+            x = meter_xs + col*346
+            raw = info.get(key)
+            left_pct = _remaining(raw) if raw is not None else None
+            remaining_label = f"CÒN {left_pct}%" if left_pct is not None else "CÒN —"
+            text(d, (x, y+2), label, 21, True)
+            text(d, (x+meter_w, y+2), remaining_label, 20, True, DARK, anchor="rt")
+            bar(d, x, y+40, meter_w, 27, left_pct if left_pct is not None else 0)
+            reset = info.get(reset_key, "—")
+            text(d, (x, y+82), f"Đặt lại: {reset}", 20, False, DARK)
 
     # Credit card uses the prominent type and top-right placement from the reference.
     d.rounded_rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
@@ -319,14 +334,14 @@ def render(data, output):
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
-    row_y, row_h = 436, 64
+    row_y, row_h = 474, 64
     max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     visible_orders = orders[:max_rows]
     total_sales = _pos_sales(pos, orders, max_rows)
-    section_text(d, (left+2, 292), "DOANH SỐ:", 39, True)
-    section_text(d, (825, 292), _money_vnd(total_sales), 39, True, anchor="rt")
-    rule(d, (left+8, 350, right-8, 350), 110, 3)
-    header_y, header_h = 366, 58
+    section_text(d, (left+2, 340), "DOANH SỐ:", 39, True)
+    section_text(d, (825, 340), _money_vnd(total_sales), 39, True, anchor="rt")
+    rule(d, (left+8, 398, right-8, 398), 110, 3)
+    header_y, header_h = 410, 54
     # Keep order IDs and carrier on the left, creation time in the center, and status on the right.
     x1, x2, x3 = 500, 508, 770
     d.rectangle((14*SCALE, header_y*SCALE, 1058*SCALE, (header_y+header_h)*SCALE), fill=240)

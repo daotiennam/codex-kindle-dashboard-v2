@@ -11,9 +11,29 @@ function doPost(e) {
   try {
     const raw = e.postData && e.postData.contents || '';
     const parsed = JSON.parse(raw);
-    const codex = parsed.codex || parsed.codex_usage || parsed.codexUsage || parsed;
-    props.setProperties({CODEX_RAW:raw, CODEX_USAGE:JSON.stringify(codex), CODEX_UPDATED_AT:new Date().toISOString()});
-    return json_({ok:true, savedAt:props.getProperty('CODEX_UPDATED_AT')});
+    const savedAt = new Date().toISOString();
+    const updates = {};
+    const claude = parsed.claude || parsed.claude_usage || parsed.claudeUsage;
+    const codex = parsed.codex || parsed.codex_usage || parsed.codexUsage;
+    if (claude && typeof claude === 'object') {
+      updates.CLAUDE_RAW = JSON.stringify(claude);
+      updates.CLAUDE_USAGE = JSON.stringify(claude);
+      updates.CLAUDE_UPDATED_AT = savedAt;
+    }
+    if (codex && typeof codex === 'object') {
+      updates.CODEX_RAW = JSON.stringify(codex);
+      updates.CODEX_USAGE = JSON.stringify(codex);
+      updates.CODEX_UPDATED_AT = savedAt;
+    }
+    // Backward compatibility with the old single-provider collector.
+    if (!Object.keys(updates).length && parsed && typeof parsed === 'object' && parsed.windows) {
+      updates.CODEX_RAW = raw;
+      updates.CODEX_USAGE = JSON.stringify(parsed);
+      updates.CODEX_UPDATED_AT = savedAt;
+    }
+    if (!Object.keys(updates).length) return json_({ok:false, error:'no usage providers supplied'});
+    props.setProperties(updates);
+    return json_({ok:true, savedAt:savedAt, providers:Object.keys(updates)});
   } catch (err) {
     return json_({ok:false, error:String(err)});
   }
@@ -44,6 +64,8 @@ function doGet(e) {
     tomorrow_label:weekdayVi_(tomorrow),
     calendar:{today:calendarEvents_(calendar,start,tomorrow,tz),tomorrow:calendarEvents_(calendar,tomorrow,afterTomorrow,tz)},
     tasks:openTasks_(tz),
+    claude:parseStored_(props.getProperty('CLAUDE_USAGE')),
+    claude_updated_at:props.getProperty('CLAUDE_UPDATED_AT') || null,
     codex:parseStored_(props.getProperty('CODEX_USAGE')),
     codex_raw:props.getProperty('CODEX_RAW') || '',
     codex_updated_at:props.getProperty('CODEX_UPDATED_AT') || null,
