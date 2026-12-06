@@ -365,12 +365,12 @@ def render(data, output):
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
-    row_y, row_h = 474, 64
+    row_y, row_h = 474, round(64 * 1.15)
     max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     visible_orders = orders[:max_rows]
     total_sales = _pos_sales(pos, orders, max_rows)
-    section_text(d, (left+2, 340), "DOANH SỐ:", 39, True)
-    section_text(d, (825, 340), _money_vnd(total_sales), 39, True, anchor="rt")
+    section_text(d, (left+2, 340), "DOANH SỐ:", 33, True)
+    section_text(d, (825, 340), _money_vnd(total_sales), 31, True, anchor="rt")
     rule(d, (left+8, 398, right-8, 398), 110, 3)
     header_y, header_h = 410, 54
     # Keep order IDs and carrier on the left, creation time in the center, and status on the right.
