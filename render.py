@@ -354,14 +354,14 @@ def render(data, output):
                         outline=BLACK, width=2*SCALE)
     text(d, (extra_x+extra_w/2, extra_y+16), "US$", 28, True, anchor="mt")
     text(d, (extra_x+extra_w/2, extra_y+78), extra_credit if extra_credit is not None else "—",
-         46, True, anchor="mm")
+         31, True, anchor="mm")
 
     d.rounded_rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
                          (credit_y+credit_h)*SCALE), radius=12*SCALE,
                         outline=BLACK, width=3*SCALE)
     text(d, (credit_x+credit_w/2, credit_y+15), "Credit", 25, True, anchor="mt")
     text(d, (credit_x+credit_w/2, credit_y+83), credit if credit is not None else "—",
-         56, True, anchor="mm")
+         37, True, anchor="mm")
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}
