@@ -177,6 +177,10 @@ def _claude_extra_usage(data):
     if not isinstance(extra, dict):
         return None
     cents = extra.get("used_credits")
+    # Claude reports null credits when extra usage is disabled; that means no
+    # extra-use balance has been consumed, so render a concrete zero.
+    if cents is None and extra.get("is_enabled") is False:
+        return "0"
     try:
         amount = float(cents) / 100
     except (TypeError, ValueError):
