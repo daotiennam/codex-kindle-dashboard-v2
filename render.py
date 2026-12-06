@@ -31,7 +31,8 @@ ACCENT = 82  # muted red in RGB maps to a dark, readable gray on the Kindle
 
 
 def font(size: int, bold: bool = False):
-    return ImageFont.truetype(str(FONT_BOLD if bold else FONT_REG), (size + 4) * SCALE)
+    enlarged_size = round((size + 4) * 1.15)
+    return ImageFont.truetype(str(FONT_BOLD if bold else FONT_REG), enlarged_size * SCALE)
 
 
 def italic_font(size: int):
