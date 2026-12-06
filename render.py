@@ -369,8 +369,8 @@ def render(data, output):
     max_rows = max(0, (HEIGHT - row_y - 12) // row_h)
     visible_orders = orders[:max_rows]
     total_sales = _pos_sales(pos, orders, max_rows)
-    section_text(d, (left+2, 340), "DOANH SỐ:", 27, True)
-    section_text(d, (825, 352), _money_vnd(total_sales), 24, True, anchor="rt")
+    text(d, (left+2, 340), "DOANH SỐ:", 22, True)
+    text(d, (825, 352), _money_vnd(total_sales), 20, True, anchor="rt")
     rule(d, (left+8, 398, right-8, 398), 110, 3)
     header_y, header_h = 410, 54
     # Keep order IDs and carrier on the left, creation time in the center, and status on the right.
