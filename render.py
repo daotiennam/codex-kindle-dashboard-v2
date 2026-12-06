@@ -338,11 +338,15 @@ def render(data, output):
         )):
             x = meter_xs + col*346
             raw = info.get(key)
-            left_pct = _remaining(raw) if raw is not None else None
-            remaining_label = f"CÒN {left_pct}%" if left_pct is not None else "CÒN —"
+            if raw is not None and provider == "CLAUDE":
+                display_pct = max(0, min(100, round(float(raw))))
+                percentage_label = f"ĐÃ DÙNG {display_pct}%"
+            else:
+                display_pct = _remaining(raw) if raw is not None else None
+                percentage_label = f"CÒN {display_pct}%" if display_pct is not None else "CÒN —"
             text(d, (x, y+2), label, 21, True)
-            text(d, (x+meter_w, y+2), remaining_label, 20, True, DARK, anchor="rt")
-            bar(d, x, y+40, meter_w, 27, left_pct if left_pct is not None else 0)
+            text(d, (x+meter_w, y+2), percentage_label, 20, True, DARK, anchor="rt")
+            bar(d, x, y+40, meter_w, 27, display_pct if display_pct is not None else 0)
             reset = info.get(reset_key, "—")
             text(d, (x, y+82), f"Đặt lại: {reset}", 20, False, DARK)
 
