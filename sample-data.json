@@ -20,6 +20,12 @@
     "tool": "claude",
     "label": "Claude",
     "confidence": "sample",
+    "extra_usage": {
+      "is_enabled": true,
+      "used_credits": 0,
+      "monthly_limit": 5000,
+      "currency": "USD"
+    },
     "windows": [
       { "name": "5h", "pct": 55, "resets_at": "2026-12-06T20:00:00Z" },
       { "name": "7d", "pct": 16, "resets_at": "2026-12-11T05:00:00Z" }

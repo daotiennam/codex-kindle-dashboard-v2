@@ -171,6 +171,23 @@ def _remaining(raw_used):
         return 0
 
 
+def _claude_extra_usage(data):
+    claude = data.get("claude", {})
+    extra = claude.get("extra_usage", {}) if isinstance(claude, dict) else {}
+    if not isinstance(extra, dict):
+        return None
+    cents = extra.get("used_credits")
+    try:
+        amount = float(cents) / 100
+    except (TypeError, ValueError):
+        return None
+    if amount < 0:
+        return None
+    if abs(amount) < 0.005:
+        return "0"
+    return f"{amount:,.2f}" if abs(amount-round(amount)) >= 0.005 else f"{amount:,.0f}"
+
+
 def _minutes_until(reset):
     parsed = _parse_time(reset)
     if not parsed:
@@ -299,7 +316,8 @@ def render(data, output):
     # Reference layout: leave the first 64 px for Kindle's native status bar.
     left, right = 8, WIDTH - 8
     credit = account_credit(data)
-    credit_x, credit_y, credit_w, credit_h = 880, 102, 180, 218
+    extra_credit = _claude_extra_usage(data)
+    credit_x, credit_y, credit_w, credit_h = 880, 207, 180, 129
 
     # Claude is intentionally first; Codex follows in the second row.
     # Each provider row pairs its 5-hour and 7-day remaining limits.
@@ -324,13 +342,21 @@ def render(data, output):
             reset = info.get(reset_key, "—")
             text(d, (x, y+82), f"Đặt lại: {reset}", 20, False, DARK)
 
-    # Credit card uses the prominent type and top-right placement from the reference.
+    # Claude's extra-usage amount sits directly above the separate Credit balance.
+    extra_x, extra_y, extra_w, extra_h = 880, 78, 180, 120
+    d.rounded_rectangle((extra_x*SCALE, extra_y*SCALE, (extra_x+extra_w)*SCALE,
+                         (extra_y+extra_h)*SCALE), radius=12*SCALE,
+                        outline=BLACK, width=2*SCALE)
+    text(d, (extra_x+extra_w/2, extra_y+16), "US$", 28, True, anchor="mt")
+    text(d, (extra_x+extra_w/2, extra_y+78), extra_credit if extra_credit is not None else "—",
+         46, True, anchor="mm")
+
     d.rounded_rectangle((credit_x*SCALE, credit_y*SCALE, (credit_x+credit_w)*SCALE,
-                         (credit_y+credit_h)*SCALE), radius=16*SCALE,
+                         (credit_y+credit_h)*SCALE), radius=12*SCALE,
                         outline=BLACK, width=3*SCALE)
-    text(d, (credit_x+credit_w/2, credit_y+30), "Credit", 34, True, anchor="mt")
-    text(d, (credit_x+credit_w/2, credit_y+143), credit if credit is not None else "—",
-         78, True, anchor="mm")
+    text(d, (credit_x+credit_w/2, credit_y+15), "Credit", 25, True, anchor="mt")
+    text(d, (credit_x+credit_w/2, credit_y+83), credit if credit is not None else "—",
+         56, True, anchor="mm")
 
     # POS order table below the quota meters; creation time replaces amount.
     pos = data.get("pos", {}) if isinstance(data.get("pos", {}), dict) else {}

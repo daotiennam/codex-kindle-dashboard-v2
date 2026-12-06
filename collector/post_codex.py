@@ -397,6 +397,18 @@ def collect_claude_usage() -> dict | None:
         save_claude_cache(cache)
         return cache.get("usage") if isinstance(cache.get("usage"), dict) else None
     usage = {"tool": "claude", "label": "Claude", "windows": windows, "confidence": "live", "source": "oauth-usage"}
+    extra = payload.get("extra_usage") if isinstance(payload, dict) else None
+    if isinstance(extra, dict):
+        clean_extra = {}
+        for key in ("is_enabled", "used_credits", "monthly_limit", "utilization", "currency"):
+            value = extra.get(key)
+            if isinstance(value, (bool, int, float, str)) or value is None:
+                clean_extra[key] = value
+        usage["extra_usage"] = clean_extra
+    else:
+        cached_extra = cache.get("usage", {}).get("extra_usage") if isinstance(cache.get("usage"), dict) else None
+        if isinstance(cached_extra, dict):
+            usage["extra_usage"] = cached_extra
     cache["usage"] = usage
     cache["retry_after_until"] = 0
     save_claude_cache(cache)
